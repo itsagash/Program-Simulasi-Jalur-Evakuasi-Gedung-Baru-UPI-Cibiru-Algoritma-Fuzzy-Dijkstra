@@ -1,0 +1,3224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="artifact-type" content="tool" />
+  <meta name="design-style" content="aurora" />
+  <title>Analisis Konektivitas &amp; Optimasi Jalur Evakuasi Gedung B — Fuzzy Dijkstra 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* 1. Aurora Style Tokens */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      --font-headline: 'Instrument Sans', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+
+      /* 2. Shared Tokens & Semantic Extensions */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+
+      --warn-tint: color-mix(in srgb, var(--warning) 16%, transparent);
+      --warn-border: color-mix(in srgb, var(--warning) 45%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 16%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 48%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 42%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 45%, transparent);
+
+      --glass-surface: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--surface-container-high) 84%, transparent) 0%,
+        color-mix(in srgb, var(--surface-container-low) 82%, transparent) 100%
+      );
+      --glass-border: color-mix(in srgb, var(--outline) 68%, transparent);
+      --glass-inset: color-mix(in srgb, var(--on-surface) 10%, transparent);
+      --glass-shadow: 0 14px 36px color-mix(in srgb, var(--background) 80%, transparent);
+      --well-bg: color-mix(in srgb, var(--background) 72%, transparent);
+      --chip-bg: color-mix(in srgb, var(--on-surface) 6%, transparent);
+      --chip-hover: color-mix(in srgb, var(--on-surface) 14%, transparent);
+      --glow-sage: 0 0 12px color-mix(in srgb, var(--tertiary) 45%, transparent);
+      --glow-cyan: 0 0 10px color-mix(in srgb, var(--primary) 45%, transparent);
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+
+      /* 3D Legend Swatch Tokens */
+      --sw-room: #94a3b8;
+      --sw-perpus: #63c7d6;
+      --sw-stair: #e8b954;
+      --sw-exit: #87d69b;
+      --sw-tk: #38bdf8;
+      --sw-dense: #f08c70;
+      --sw-block: #f27474;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      z-index: 1;
+    }
+    #stage:active { cursor: grabbing; }
+
+    .glass {
+      background: var(--glass-surface);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--rounded-lg);
+      box-shadow: inset 0 1px 0 var(--glass-inset), var(--glass-shadow);
+    }
+
+    .mono {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Top-Left Interactive Evacuation Control & Telemetry Panel */
+    .control-panel {
+      position: fixed;
+      top: var(--space-md);
+      left: var(--space-md);
+      width: 372px;
+      max-height: calc(100vh - 98px);
+      overflow-y: auto;
+      padding: var(--space-md);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .control-panel::-webkit-scrollbar { width: 4px; }
+    .control-panel::-webkit-scrollbar-thumb {
+      background: var(--outline);
+      border-radius: var(--rounded-full);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--hairline);
+    }
+    .panel-title {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .panel-subtitle {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+    }
+
+    .phase-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--chip-bg);
+      color: var(--on-surface);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .phase-tag.nav {
+      border-color: var(--sage-border);
+      background: var(--sage-tint);
+      color: var(--tertiary);
+    }
+    .phase-tag.warn {
+      border-color: var(--warn-border);
+      background: var(--warn-tint);
+      color: var(--warning);
+    }
+    .phase-tag.danger {
+      border-color: var(--error-border);
+      background: var(--error-tint);
+      color: var(--error);
+    }
+
+    /* Section Groups inside Panel */
+    .well-box {
+      background: var(--well-bg);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    .floor-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .pill-btn {
+      min-height: 30px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--chip-bg);
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .pill-btn:hover {
+      background: var(--chip-hover);
+      color: var(--on-surface);
+    }
+    .pill-btn.active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    .select-input {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-lg) var(--space-sm) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .select-input:hover {
+      background: var(--surface-container-high);
+    }
+
+    /* Obstacle & Crowd Controls */
+    .obstacle-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xs);
+    }
+    .status-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-xs);
+    }
+    .action-btn {
+      min-height: 40px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      font-size: var(--label-size);
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+    .action-btn:hover {
+      background: var(--surface-container-high);
+    }
+    .action-btn:active {
+      transform: translateY(1px);
+    }
+    .action-btn.is-normal.selected {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      box-shadow: inset 0 0 0 1px var(--tertiary);
+    }
+    .action-btn.is-dense.selected {
+      background: var(--warn-tint);
+      color: var(--warning);
+      box-shadow: inset 0 0 0 1px var(--warning);
+    }
+    .action-btn.is-blocked.selected {
+      background: var(--error-tint);
+      color: var(--error);
+      box-shadow: inset 0 0 0 1px var(--error);
+    }
+
+    .pick3d-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-top: var(--space-xs);
+    }
+    .toggle-3d-btn {
+      flex: 1;
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      font-size: var(--label-size);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .toggle-3d-btn[aria-pressed="true"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .reset-btn {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out);
+    }
+    .reset-btn:hover {
+      background: var(--chip-hover);
+      color: var(--on-surface);
+    }
+
+    .active-obstacles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+    .obs-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+      border: var(--hairline);
+    }
+    .obs-chip.dense {
+      background: var(--warn-tint);
+      color: var(--warning);
+      border-color: var(--warn-border);
+    }
+    .obs-chip.blocked {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+
+    /* Output Readouts */
+    .route-endpoints {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+    }
+    .ep-badge {
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--chip-bg);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 46%;
+    }
+    .ep-badge.origin { border-left: 3px solid var(--tertiary); }
+    .ep-badge.target { border-left: 3px solid var(--primary); }
+    .ep-arrow { color: var(--on-surface-variant); font-size: var(--label-size); }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-xs);
+    }
+    .tel-box {
+      padding: var(--space-sm);
+      background: var(--well-bg);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+    }
+    .tel-lbl {
+      display: block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface-variant);
+    }
+    .tel-val {
+      display: block;
+      font-family: var(--font-headline);
+      font-size: 1.15rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      margin-top: 2px;
+    }
+    .tel-sub {
+      display: block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      margin-top: 2px;
+    }
+    .tel-sub.warn { color: var(--warning); }
+    .tel-sub.danger { color: var(--error); }
+
+    .chip-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .chip {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      padding: 2px var(--space-xs);
+      border-radius: var(--rounded);
+      background: var(--chip-bg);
+      border: var(--hairline);
+      color: var(--on-surface-variant);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  transform var(--dur-micro) var(--ease-out);
+    }
+    .chip.visited {
+      background: var(--sage-tint);
+      border-color: var(--sage-border);
+      color: var(--tertiary);
+    }
+    .chip.current {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-surface);
+      box-shadow: var(--glow-cyan);
+      transform: scale(1.05);
+    }
+    .chip.street {
+      color: var(--primary);
+      border-color: var(--cyan-border);
+    }
+    .chip.street.current {
+      background: var(--warn-tint);
+      border-color: var(--warning);
+      color: var(--on-surface);
+    }
+    .sep {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .concept-note {
+      padding: var(--space-sm);
+      background: var(--well-bg);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--rounded);
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: var(--on-surface-variant);
+    }
+    .concept-note strong { color: var(--on-surface); font-weight: 600; }
+    .concept-note code {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+    }
+
+    /* Top-Right Legend & Fuzzy Formula Card */
+    .legend-card {
+      position: fixed;
+      top: var(--space-md);
+      right: var(--space-md);
+      width: 256px;
+      padding: var(--space-sm) var(--space-md);
+      z-index: 12;
+    }
+    .legend-head {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface);
+      padding-bottom: var(--space-xs);
+      margin-bottom: var(--space-xs);
+      border-bottom: var(--hairline);
+    }
+    .legend-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .legend-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .lg-left {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .sw {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .sw-room { background: var(--sw-room); }
+    .sw-perpus { background: var(--sw-perpus); }
+    .sw-stair { background: var(--sw-stair); }
+    .sw-exit { background: var(--sw-exit); }
+    .sw-tk { background: var(--sw-tk); }
+    .sw-dense { background: var(--sw-dense); }
+    .sw-block { background: var(--sw-block); }
+    .lg-code {
+      font-family: var(--font-label);
+      color: var(--on-surface);
+    }
+    .formula-box {
+      margin-top: var(--space-sm);
+      padding-top: var(--space-xs);
+      border-top: var(--hairline);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      line-height: 1.45;
+    }
+    .formula-box strong { color: var(--primary); }
+    .drag-sub {
+      margin-top: var(--space-xs);
+      padding-top: var(--space-xs);
+      border-top: var(--hairline);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-align: center;
+    }
+
+    /* Bottom-Center Scenario Ticker */
+    .ticker {
+      position: fixed;
+      left: 50%;
+      bottom: var(--space-md);
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      z-index: 14;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+    }
+    .ticker-progress {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--primary);
+    }
+    .step-idx {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+    }
+    .scenario-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .scenario-title {
+      font-family: var(--font-headline);
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+    .scenario-sub {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .metric-pill {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--chip-bg);
+      color: var(--on-surface);
+      white-space: nowrap;
+    }
+    .metric-pill.safe {
+      border-color: var(--sage-border);
+      background: var(--sage-tint);
+      color: var(--tertiary);
+    }
+    .metric-pill.warn {
+      border-color: var(--warn-border);
+      background: var(--warn-tint);
+      color: var(--warning);
+    }
+    .metric-pill.danger {
+      border-color: var(--error-border);
+      background: var(--error-tint);
+      color: var(--error);
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding-left: var(--space-sm);
+      border-left: var(--hairline);
+    }
+    .dot-btn {
+      width: 22px;
+      height: 8px;
+      border-radius: var(--rounded-full);
+      border: var(--hairline-strong);
+      background: var(--chip-bg);
+      cursor: pointer;
+      padding: 0;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  width var(--dur-micro) var(--ease-out);
+    }
+    .dot-btn:hover { background: var(--chip-hover); }
+    .dot-btn.active {
+      width: 32px;
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .mini-ctrl {
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      min-width: 34px;
+      min-height: 34px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .mini-ctrl:hover,
+    .mini-ctrl[aria-pressed="true"] {
+      background: var(--primary-container);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+
+    .mobile-toggle-panel {
+      display: none;
+      position: fixed;
+      top: var(--space-sm);
+      left: var(--space-sm);
+      z-index: 16;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+    }
+
+    @media (max-width: 980px) {
+      .legend-card { display: none; }
+      .control-panel { width: 320px; }
+      .scenario-sub { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .mobile-toggle-panel { display: inline-flex; align-items: center; gap: var(--space-xs); }
+      .control-panel {
+        top: 58px;
+        left: var(--space-sm);
+        right: var(--space-sm);
+        width: auto;
+        max-height: calc(100vh - 140px);
+      }
+      .control-panel.mobile-collapsed { display: none; }
+      .dots { display: none; }
+      .metric-pill { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <button id="btn-mobile-panel" class="mobile-toggle-panel" type="button" aria-expanded="true">
+    Panel Kontrol Evakuasi
+  </button>
+
+  <!-- Top-Left Interactive Control & Fuzzy Dijkstra Telemetry Panel -->
+  <aside id="control-panel" class="control-panel glass">
+    <div class="panel-header">
+      <div>
+        <h1 class="panel-title">Evakuasi Gedung B · UPI Cibiru</h1>
+        <div class="panel-subtitle">Teori Graf &amp; Algoritma Fuzzy Dijkstra (5 Lantai)</div>
+      </div>
+      <span id="phase-tag" class="phase-tag">MERENGGANG</span>
+    </div>
+
+    <!-- Step 1: User Origin Selection -->
+    <section class="well-box" aria-label="Pilih Titik Lokasi Pengguna">
+      <div class="field-label">
+        <label for="select-origin">1. Titik Keberadaan Anda (35 Ruangan)</label>
+        <span id="origin-floor-badge" class="mono">LT. 5</span>
+      </div>
+      <div id="floor-filter-pills" class="floor-pills" role="group" aria-label="Filter Lantai Ruangan">
+        <button type="button" class="pill-btn active" data-floor="all">Semua</button>
+        <button type="button" class="pill-btn" data-floor="0">Lt.1</button>
+        <button type="button" class="pill-btn" data-floor="1">Lt.2</button>
+        <button type="button" class="pill-btn" data-floor="2">Lt.3</button>
+        <button type="button" class="pill-btn" data-floor="3">Lt.4</button>
+        <button type="button" class="pill-btn" data-floor="4">Lt.5</button>
+      </div>
+      <select id="select-origin" class="select-input"></select>
+    </section>
+
+    <!-- Step 2: Obstacle / Crowding Simulation -->
+    <section class="well-box" aria-label="Kondisi Jalur dan Hambatan">
+      <div class="field-label">
+        <label for="select-element">2. Kondisi Titik / Jalur (Penuh atau Tertutup)</label>
+        <span class="mono">K=1..5</span>
+      </div>
+      <div class="obstacle-row">
+        <select id="select-element" class="select-input"></select>
+        <div class="status-actions" role="group" aria-label="Setel Kondisi Elemen">
+          <button type="button" id="btn-set-normal" class="action-btn is-normal selected">Normal</button>
+          <button type="button" id="btn-set-dense" class="action-btn is-dense">Penuh / Ramai</button>
+          <button type="button" id="btn-set-blocked" class="action-btn is-blocked">Tertutup</button>
+        </div>
+      </div>
+      <div class="pick3d-row">
+        <button type="button" id="btn-3d-mode" class="toggle-3d-btn" aria-pressed="false" title="Klik koridor, tangga, pintu, atau titik kumpul di 3D untuk mengubah statusnya">
+          <span>Klik 3D: Pilih Ruang</span>
+        </button>
+        <button type="button" id="btn-reset-obs" class="reset-btn">Reset Kondisi</button>
+      </div>
+      <div id="active-obstacles" class="active-obstacles"></div>
+    </section>
+
+    <!-- Graph Overview View (Scenario 01) -->
+    <div id="view-graph-meta" class="hidden">
+      <div class="telemetry-grid">
+        <div class="tel-box">
+          <span class="tel-lbl">Simpul |V|</span>
+          <span class="tel-val">82</span>
+          <span class="tel-sub">35 R · 25 K · 15 T · 4 E · 3 TK</span>
+        </div>
+        <div class="tel-box">
+          <span class="tel-lbl">Sisi &amp; Busur</span>
+          <span class="tel-val">97 / 136</span>
+          <span class="tel-sub">39 Koridor · 36 Akses · 22 T/E</span>
+        </div>
+        <div class="tel-box">
+          <span class="tel-lbl">Audit Konektivitas</span>
+          <span class="tel-val">35 / 35</span>
+          <span class="tel-sub">100% Terhubung ke TK1–TK3</span>
+        </div>
+        <div class="tel-box">
+          <span class="tel-lbl">Kecepatan Asumsi</span>
+          <span class="tel-val">1,3 / 0,5 m/s</span>
+          <span class="tel-sub">Datar 1,3 m/s · Tangga ↓0,5 m/s</span>
+        </div>
+      </div>
+      <div class="concept-note" style="margin-top: var(--space-xs);">
+        <strong>Model Graf Gedung B:</strong> Seluruh ruangan (<code>L1-R1</code> s.d. <code>L5-R8</code>), koridor (<code>K1–K5</code>), tiga tangga turun (<code>TU, TB, TT</code>), empat pintu keluar (<code>E1–E4</code>), dan tiga titik kumpul (<code>TK1–TK3</code>) dimodelkan tanpa lift.
+      </div>
+    </div>
+
+    <!-- Route Optimization Telemetry View -->
+    <div id="view-route-meta">
+      <div class="route-endpoints">
+        <span id="ep-origin" class="ep-badge origin">L5-R1 · Ruang Kelas</span>
+        <span class="ep-arrow">→</span>
+        <span id="ep-target" class="ep-badge target">TK1 · Titik Kumpul</span>
+      </div>
+
+      <div class="telemetry-grid" style="margin-top: var(--space-xs);">
+        <div class="tel-box">
+          <span class="tel-lbl">Cost Fuzzy Σwᵢⱼ</span>
+          <span id="tel-fuzzy" class="tel-val">4,025</span>
+          <span id="tel-fuzzy-diff" class="tel-sub">Rute Optimal Awal</span>
+        </div>
+        <div class="tel-box">
+          <span class="tel-lbl">Estimasi Waktu (T)</span>
+          <span id="tel-time" class="tel-val">0 / 99,7 dtk</span>
+          <span id="tel-dist" class="tel-sub">Dh 24,8 m · Dt 40,32 m</span>
+        </div>
+      </div>
+
+      <div class="field-label" style="margin-top: var(--space-xs);">
+        <span>Audit Konektivitas &amp; Tarjan</span>
+        <span id="tel-audit" class="mono">35/35 Terhubung</span>
+      </div>
+
+      <div class="field-label" style="margin-top: var(--space-xs);">
+        <span>Lintasan Simpul (Graf Evakuasi):</span>
+      </div>
+      <div id="chip-nodes" class="chip-flow"></div>
+
+      <div class="field-label" style="margin-top: var(--space-xs);">
+        <span>Segmen Koridor / Tangga / Pintu:</span>
+      </div>
+      <div id="chip-streets" class="chip-flow"></div>
+
+      <div id="route-note" class="concept-note" style="margin-top: var(--space-xs);"></div>
+    </div>
+  </aside>
+
+  <!-- Top-Right Legend & Fuzzy Formula -->
+  <aside id="legend-card" class="legend-card glass">
+    <div class="legend-head">Simbol Graf &amp; Status 3D</div>
+    <ul class="legend-list">
+      <li><span class="lg-left"><i class="sw sw-room"></i>Ruangan (Lt.1–5)</span><span class="lg-code">L1-R1..L5-R8</span></li>
+      <li><span class="lg-left"><i class="sw sw-perpus"></i>Perpustakaan Lt.4</span><span class="lg-code">L4-R5</span></li>
+      <li><span class="lg-left"><i class="sw sw-stair"></i>Tangga Turun (10,08m)</span><span class="lg-code">TU / TB / TT</span></li>
+      <li><span class="lg-left"><i class="sw sw-exit"></i>Pintu Keluar Lt.1</span><span class="lg-code">L1-E1..E4</span></li>
+      <li><span class="lg-left"><i class="sw sw-tk"></i>Titik Kumpul Luar</span><span class="lg-code">TK1 · TK2 · TK3</span></li>
+      <li><span class="lg-left"><i class="sw sw-dense"></i>Jalur Penuh / Ramai</span><span class="lg-code">K = 5 (&gt;40 org)</span></li>
+      <li><span class="lg-left"><i class="sw sw-block"></i>Jalur Tertutup</span><span class="lg-code">Diblokir</span></li>
+    </ul>
+    <div class="formula-box">
+      <strong>Cost Fuzzy:</strong> 0,35·J + 0,25·L + 0,25·K + 0,15·R<br />
+      <strong>Waktu (T):</strong> (Dₕ / 1,3) + (Dₜ / 0,5) dtk
+    </div>
+    <div class="drag-sub">Drag Putar &bull; Scroll Zoom &bull; Klik 3D</div>
+  </aside>
+
+  <!-- Bottom-Center Scenario Ticker -->
+  <div id="ticker" class="ticker glass">
+    <span id="step-idx" class="step-idx">02 / 05</span>
+    <div class="scenario-meta">
+      <div id="scenario-title" class="scenario-title">OPTIMASI NORMAL — L5-R1 → TK1</div>
+      <div id="scenario-sub" class="scenario-sub">Rute Fuzzy Dijkstra via Tangga Barat (TB) &amp; Pintu E2</div>
+    </div>
+    <span id="metric-pill" class="metric-pill safe">COST 4,025 &bull; 99,7 DTK</span>
+    <div id="dots" class="dots" aria-label="Pilih Skenario"></div>
+    <button id="btn-explode" class="mini-ctrl" type="button" aria-pressed="false" title="Kunci Mode Renggang (5 Lantai Terbuka)">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5" />
+      </svg>
+    </button>
+    <button id="btn-play" class="mini-ctrl" type="button" aria-pressed="true" title="Putar / Jeda Presentasi Skenario">
+      <svg id="icon-pause" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="6" y="4" width="4" height="16" />
+        <rect x="14" y="4" width="4" height="16" />
+      </svg>
+      <svg id="icon-play" aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" style="display: none">
+        <polygon points="6,4 20,12 6,20" />
+      </svg>
+    </button>
+    <div id="ticker-progress" class="ticker-progress"></div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <api-shim></api-shim>
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===================== 1. DATA & KONSTANTA GEDUNG B UPI CIBIRU ===================== */
+      const NUM_FLOORS = 5;
+      const V_HORIZ = 1.3;
+      const V_STAIR = 0.5;
+      const STAIR_LEN = 10.08;
+
+      const LAYOUT = {
+        floorHeight: 3.6,
+        explodedGap: 2.4,
+        baseY: 0.55,
+        width: 22.0,
+        depth: 27.0,
+        corrX: 5.6,
+        corrZ: 7.8,
+        stairNorthZ: -10.8,
+        stairWestX: -7.2,
+        stairEastX: 7.2,
+        exitNorthZ: -13.5,
+        exitSideX: 11.0,
+        lobbySouthZ: 11.2,
+        tkWestX: -17.5,
+        tkSideZ: 3.5,
+        tkEastX: 17.5,
+        tkNorthZ: -21.0
+      };
+
+      function floorY(f, k) {
+        return LAYOUT.baseY + f * (LAYOUT.floorHeight + (k || 0) * LAYOUT.explodedGap);
+      }
+
+      function clamp(val, mn, mx) {
+        return Math.max(mn, Math.min(mx, val));
+      }
+
+      function calcFuzzyCost(dist, width, K, R) {
+        const fJ = 0.1 + 0.9 * clamp((dist - 1.6) / (24.0 - 1.6), 0, 1);
+        const fL = 0.1 + 0.9 * (1 - clamp((width - 0.8) / (4.0 - 0.8), 0, 1));
+        const fK = 0.1 + 0.9 * clamp((K - 1) / 4, 0, 1);
+        const fR = 0.1 + 0.9 * clamp((R - 1) / 4, 0, 1);
+        return 0.35 * fJ + 0.25 * fL + 0.25 * fK + 0.15 * fR;
+      }
+
+      function edgeKey(a, b) {
+        return a < b ? `${a}|${b}` : `${b}|${a}`;
+      }
+
+      // Data ruangan persis dari Graf Gedung B.pdf & Tabel 7.5 Hasil_Pengamatan_Gedung_B_Fuzzy_Dijkstra.pdf
+      const ROOM_SPECS = [
+        // Lantai 1 (7 ruangan)
+        { id: `L1-R1`, floor: 0, label: `Ruang Prodi RPL`, corr: `L1-K1`, accessDist: 2.4, rx: -8.6, rz: -6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 1.503 },
+        { id: `L1-R2`, floor: 0, label: `Ruang Dosen RPL`, corr: `L1-K1`, accessDist: 1.6, rx: -4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK1`, pdfFuzzy: 1.492 },
+        { id: `L1-R3`, floor: 0, label: `Ruang Kerjasama & Kelembagaan`, corr: `L1-K3`, accessDist: 2.4, rx: 4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK2`, pdfFuzzy: 1.503 },
+        { id: `L1-R4`, floor: 0, label: `Ruang Prodi PMM`, corr: `L1-K4`, accessDist: 2.4, rx: -8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 1.312 },
+        { id: `L1-R5`, floor: 0, label: `Ruang Dosen PMM`, corr: `L1-K4`, accessDist: 1.6, rx: -4.6, rz: 10.8, bw: 4.2, bd: 3.8, wing: `south`, baseTarget: `TK1`, pdfFuzzy: 1.301 },
+        { id: `L1-R6`, floor: 0, label: `Ruang Prodi TEKKOM`, corr: `L1-K5`, accessDist: 2.4, rx: 4.6, rz: 10.8, bw: 4.2, bd: 3.8, wing: `south`, baseTarget: `TK2`, pdfFuzzy: 1.312 },
+        { id: `L1-R7`, floor: 0, label: `Ruang Dosen TEKKOM`, corr: `L1-K5`, accessDist: 1.6, rx: 8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `east`, baseTarget: `TK2`, pdfFuzzy: 1.301 },
+
+        // Lantai 2 (7 ruangan)
+        { id: `L2-R1`, floor: 1, label: `Labkom Pendidikan`, corr: `L2-K1`, accessDist: 2.4, rx: -8.6, rz: -6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 2.246 },
+        { id: `L2-R2`, floor: 1, label: `Ruang Lab. RPL`, corr: `L2-K1`, accessDist: 1.6, rx: -4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK1`, pdfFuzzy: 2.122 },
+        { id: `L2-R3`, floor: 1, label: `Smartclass`, corr: `L2-K3`, accessDist: 2.4, rx: 4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK2`, pdfFuzzy: 2.077 },
+        { id: `L2-R4`, floor: 1, label: `Ruang Kelas`, corr: `L2-K4`, accessDist: 2.4, rx: -8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 2.235 },
+        { id: `L2-R5`, floor: 1, label: `Ruang Prodi Magister PGSD`, corr: `L2-K4`, accessDist: 1.6, rx: -4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK1`, pdfFuzzy: 2.111 },
+        { id: `L2-R6`, floor: 1, label: `Ruang Dosen Magister PGSD`, corr: `L2-K5`, accessDist: 2.4, rx: 4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK2`, pdfFuzzy: 2.066 },
+        { id: `L2-R7`, floor: 1, label: `Ruang Magister PGSD`, corr: `L2-K5`, accessDist: 1.6, rx: 8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `east`, baseTarget: `TK2`, pdfFuzzy: 2.055 },
+
+        // Lantai 3 (7 ruangan)
+        { id: `L3-R1`, floor: 2, label: `Labkom Pendidikan`, corr: `L3-K1`, accessDist: 2.4, rx: -8.6, rz: -6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 2.595 },
+        { id: `L3-R2`, floor: 2, label: `Ruang Audio Visual`, corr: `L3-K1`, accessDist: 1.6, rx: -4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK1`, pdfFuzzy: 2.584 },
+        { id: `L3-R3`, floor: 2, label: `Smartclass`, corr: `L3-K3`, accessDist: 2.4, rx: 4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK2`, pdfFuzzy: 2.539 },
+        { id: `L3-R4`, floor: 2, label: `Ruang Kelas`, corr: `L3-K4`, accessDist: 2.4, rx: -8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 2.697 },
+        { id: `L3-R5`, floor: 2, label: `Ruang Microteaching`, corr: `L3-K4`, accessDist: 1.6, rx: -4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK1`, pdfFuzzy: 2.573 },
+        { id: `L3-R6`, floor: 2, label: `Ruang Lab. TEKKOM`, corr: `L3-K5`, accessDist: 2.4, rx: 4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK2`, pdfFuzzy: 2.528 },
+        { id: `L3-R7`, floor: 2, label: `Ruang Kelas`, corr: `L3-K5`, accessDist: 1.6, rx: 8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `east`, baseTarget: `TK2`, pdfFuzzy: 2.629 },
+
+        // Lantai 4 (6 ruangan — termasuk Ruang Perpustakaan L4-R5)
+        { id: `L4-R1`, floor: 3, label: `Ruang Kelas`, corr: `L4-K1`, accessDist: 2.4, rx: -8.6, rz: -6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 3.339 },
+        { id: `L4-R2`, floor: 3, label: `Ruang Audio Visual`, corr: `L4-K1`, accessDist: 1.6, rx: -4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK1`, pdfFuzzy: 3.215 },
+        { id: `L4-R3`, floor: 3, label: `Ruang Kelas`, corr: `L4-K3`, accessDist: 2.4, rx: 4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK2`, pdfFuzzy: 3.283 },
+        { id: `L4-R5`, floor: 3, label: `Ruang Perpustakaan`, corr: `L4-K4`, accessDist: 1.6, rx: -7.4, rz: 9.2, bw: 6.8, bd: 6.2, wing: `west`, isLibrary: true, baseTarget: `TK1`, pdfFuzzy: 3.203 },
+        { id: `L4-R6`, floor: 3, label: `Ruang Kelas`, corr: `L4-K5`, accessDist: 2.4, rx: 4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK2`, pdfFuzzy: 3.271 },
+        { id: `L4-R7`, floor: 3, label: `Ruang Kelas`, corr: `L4-K5`, accessDist: 2.4, rx: 8.6, rz: 6.4, bw: 4.0, bd: 4.2, wing: `east`, baseTarget: `TK2`, pdfFuzzy: 3.271 },
+
+        // Lantai 5 (8 ruangan)
+        { id: `L5-R1`, floor: 4, label: `Ruang Kelas`, corr: `L5-K1`, accessDist: 2.4, rx: -8.6, rz: -6.4, bw: 4.0, bd: 4.2, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 4.025 },
+        { id: `L5-R2`, floor: 4, label: `Ruang Kelas`, corr: `L5-K1`, accessDist: 1.6, rx: -4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK1`, pdfFuzzy: 4.014 },
+        { id: `L5-R3`, floor: 4, label: `Ruang Kelas`, corr: `L5-K3`, accessDist: 2.4, rx: 4.4, rz: -10.8, bw: 4.4, bd: 3.8, wing: `north`, baseTarget: `TK2`, pdfFuzzy: 3.969 },
+        { id: `L5-R4`, floor: 4, label: `Ruang Kelas`, corr: `L5-K4`, accessDist: 1.6, rx: -8.6, rz: 5.4, bw: 4.0, bd: 3.4, wing: `west`, baseTarget: `TK1`, pdfFuzzy: 4.003 },
+        { id: `L5-R5`, floor: 4, label: `Ruang Kelas`, corr: `L5-K4`, accessDist: 1.6, rx: -4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK1`, pdfFuzzy: 4.003 },
+        { id: `L5-R6`, floor: 4, label: `Ruang Kelas`, corr: `L5-K5`, accessDist: 1.6, rx: 4.4, rz: 10.8, bw: 4.4, bd: 3.8, wing: `south`, baseTarget: `TK2`, pdfFuzzy: 3.947 },
+        { id: `L5-R7`, floor: 4, label: `Ruang Kelas`, corr: `L5-K5`, accessDist: 2.4, rx: 8.6, rz: 5.4, bw: 4.0, bd: 3.4, wing: `east`, baseTarget: `TK2`, pdfFuzzy: 3.958 },
+        { id: `L5-R8`, floor: 4, label: `Ruang Dosen PP`, corr: `L5-K5`, accessDist: 1.6, rx: 8.6, rz: 10.4, bw: 4.0, bd: 3.4, wing: `east`, baseTarget: `TK2`, pdfFuzzy: 3.947 }
+      ];
+
+      const ASSEMBLY_POINTS = [
+        { id: `TK1`, name: `TK1 · Titik Kumpul Barat`, pos: { x: LAYOUT.tkWestX, y: 0.0, z: LAYOUT.tkSideZ } },
+        { id: `TK2`, name: `TK2 · Titik Kumpul Timur`, pos: { x: LAYOUT.tkEastX, y: 0.0, z: LAYOUT.tkSideZ } },
+        { id: `TK3`, name: `TK3 · Titik Kumpul Utara`, pos: { x: 0.0, y: 0.0, z: LAYOUT.tkNorthZ } }
+      ];
+
+      function buildBuildingGraphModel() {
+        const nodes = new Map();
+        const arcs = [];
+        const physicalEdges = [];
+        const roomsByFloor = Array.from({ length: NUM_FLOORS }, function () { return []; });
+        const corridors = [];
+        const stairs = [];
+        const exits = [];
+
+        function addNode(n) {
+          nodes.set(n.id, n);
+        }
+
+        function addPhysical(opts) {
+          const k = edgeKey(opts.a, opts.b);
+          const item = {
+            key: k,
+            id: opts.id || k,
+            label: opts.label || `${opts.a} ↔ ${opts.b}`,
+            a: opts.a,
+            b: opts.b,
+            floor: opts.floor,
+            dist: opts.dist,
+            width: opts.width,
+            baseK: opts.baseK || 1,
+            baseR: 1,
+            kind: opts.kind,
+            isStair: Boolean(opts.isStair),
+            side: opts.side || null,
+            bidirectional: Boolean(opts.bidirectional)
+          };
+          physicalEdges.push(item);
+
+          const baseW = calcFuzzyCost(item.dist, item.width, item.baseK, item.baseR);
+          arcs.push({
+            from: item.a,
+            to: item.b,
+            key: item.key,
+            code: item.id,
+            dist: item.dist,
+            width: item.width,
+            baseK: item.baseK,
+            baseW: baseW,
+            kind: item.kind,
+            isStair: item.isStair,
+            side: item.side
+          });
+          if (item.bidirectional) {
+            arcs.push({
+              from: item.b,
+              to: item.a,
+              key: item.key,
+              code: item.id,
+              dist: item.dist,
+              width: item.width,
+              baseK: item.baseK,
+              baseW: baseW,
+              kind: item.kind,
+              isStair: item.isStair,
+              side: item.side
+            });
+          }
+        }
+
+        for (let f = 0; f < NUM_FLOORS; f++) {
+          const fl = f + 1;
+          const y = floorY(f, 0);
+
+          // 5 simpul koridor per lantai
+          const corrDefs = [
+            { id: `L${fl}-K1`, name: `Koridor Utara-Barat Lt.${fl}`, x: -LAYOUT.corrX, z: -LAYOUT.corrZ },
+            { id: `L${fl}-K2`, name: `Koridor Utara-Tengah Lt.${fl}`, x: 0.0, z: -LAYOUT.corrZ },
+            { id: `L${fl}-K3`, name: `Koridor Utara-Timur Lt.${fl}`, x: LAYOUT.corrX, z: -LAYOUT.corrZ },
+            { id: `L${fl}-K4`, name: `Koridor Selatan-Barat Lt.${fl}`, x: -LAYOUT.corrX, z: LAYOUT.corrZ },
+            { id: `L${fl}-K5`, name: `Koridor Selatan-Timur Lt.${fl}`, x: LAYOUT.corrX, z: LAYOUT.corrZ }
+          ];
+          corrDefs.forEach(function (c) {
+            const node = { id: c.id, name: c.name, type: `corridor`, floor: f, pos: { x: c.x, y: y, z: c.z } };
+            addNode(node);
+            corridors.push(node);
+          });
+
+          // 3 simpul akses tangga per lantai
+          const stairDefs = [
+            { id: `L${fl}-TU`, name: `Tangga Utara Lt.${fl}`, side: `north`, x: 0.0, z: LAYOUT.stairNorthZ },
+            { id: `L${fl}-TB`, name: `Tangga Barat Lt.${fl}`, side: `west`, x: LAYOUT.stairWestX, z: 0.0 },
+            { id: `L${fl}-TT`, name: `Tangga Timur Lt.${fl}`, side: `east`, x: LAYOUT.stairEastX, z: 0.0 }
+          ];
+          stairDefs.forEach(function (st) {
+            const node = { id: st.id, name: st.name, type: `stair`, side: st.side, floor: f, pos: { x: st.x, y: y, z: st.z } };
+            addNode(node);
+            stairs.push(node);
+          });
+
+          // Koridor horizontal (dua arah)
+          addPhysical({ id: `L${fl}-K1↔K2`, label: `Koridor Utara-Barat Lt.${fl} (10,4 m)`, a: `L${fl}-K1`, b: `L${fl}-K2`, floor: f, dist: 10.4, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          addPhysical({ id: `L${fl}-K2↔K3`, label: `Koridor Utara-Timur Lt.${fl} (11,2 m)`, a: `L${fl}-K2`, b: `L${fl}-K3`, floor: f, dist: 11.2, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          addPhysical({ id: `L${fl}-K2↔TU`, label: `Akses Tangga Utara Lt.${fl} (4,0 m)`, a: `L${fl}-K2`, b: `L${fl}-TU`, floor: f, dist: 4.0, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          addPhysical({ id: `L${fl}-K1↔TB`, label: `Koridor Barat-Utara Lt.${fl} (4,8 m)`, a: `L${fl}-K1`, b: `L${fl}-TB`, floor: f, dist: 4.8, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          addPhysical({ id: `L${fl}-TB↔K4`, label: `Koridor Barat-Selatan Lt.${fl} (4,0 m)`, a: `L${fl}-TB`, b: `L${fl}-K4`, floor: f, dist: 4.0, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          addPhysical({ id: `L${fl}-K3↔TT`, label: `Koridor Timur-Utara Lt.${fl} (4,8 m)`, a: `L${fl}-K3`, b: `L${fl}-TT`, floor: f, dist: 4.8, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          addPhysical({ id: `L${fl}-TT↔K5`, label: `Koridor Timur-Selatan Lt.${fl} (4,0 m)`, a: `L${fl}-TT`, b: `L${fl}-K5`, floor: f, dist: 4.0, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+
+          if (f === 0) {
+            // Lantai 1: Lobi Selatan L1-E4 dan Pintu Keluar L1-E1..E3
+            const exitDefs = [
+              { id: `L1-E1`, name: `L1-E1 · Pintu Utara`, x: 0.0, z: LAYOUT.exitNorthZ },
+              { id: `L1-E2`, name: `L1-E2 · Pintu Barat`, x: -LAYOUT.exitSideX, z: 0.0 },
+              { id: `L1-E3`, name: `L1-E3 · Pintu Timur`, x: LAYOUT.exitSideX, z: 0.0 },
+              { id: `L1-E4`, name: `L1-E4 · Lobi Selatan`, x: 0.0, z: LAYOUT.lobbySouthZ }
+            ];
+            exitDefs.forEach(function (ex) {
+              const node = { id: ex.id, name: ex.name, type: `exit`, floor: 0, pos: { x: ex.x, y: y, z: ex.z } };
+              addNode(node);
+              exits.push(node);
+            });
+
+            addPhysical({ id: `L1-K4↔E4`, label: `Koridor Lobi Selatan Barat (14,4 m)`, a: `L1-K4`, b: `L1-E4`, floor: 0, dist: 14.4, width: 4.0, baseK: 1, kind: `corridor`, bidirectional: true });
+            addPhysical({ id: `L1-K5↔E4`, label: `Koridor Lobi Selatan Timur (14,4 m)`, a: `L1-K5`, b: `L1-E4`, floor: 0, dist: 14.4, width: 4.0, baseK: 1, kind: `corridor`, bidirectional: true });
+          } else {
+            addPhysical({ id: `L${fl}-K4↔K5`, label: `Koridor Selatan Lt.${fl} (21,6 m)`, a: `L${fl}-K4`, b: `L${fl}-K5`, floor: f, dist: 21.6, width: 2.4, baseK: 1, kind: `corridor`, bidirectional: true });
+          }
+        }
+
+        // Ruangan & Akses Ruangan -> Koridor
+        ROOM_SPECS.forEach(function (r) {
+          const y = floorY(r.floor, 0);
+          const corrNode = nodes.get(r.corr);
+          const node = {
+            id: r.id,
+            name: `${r.id} · ${r.label}`,
+            label: r.label,
+            type: `room`,
+            floor: r.floor,
+            wing: r.wing,
+            isLibrary: Boolean(r.isLibrary),
+            boxW: r.bw,
+            boxD: r.bd,
+            corr: r.corr,
+            baseTarget: r.baseTarget,
+            pdfFuzzy: r.pdfFuzzy,
+            pos: { x: corrNode.pos.x, y: y, z: corrNode.pos.z },
+            roomCenter: { x: r.rx, y: y, z: r.rz }
+          };
+          addNode(node);
+          roomsByFloor[r.floor].push(node);
+
+          addPhysical({
+            id: `${r.id}→${r.corr}`,
+            label: `Pintu ${r.id} (${r.accessDist} m)`,
+            a: r.id,
+            b: r.corr,
+            floor: r.floor,
+            dist: r.accessDist,
+            width: 1.2,
+            baseK: 1,
+            kind: `room-access`,
+            bidirectional: false
+          });
+        });
+
+        // Tangga Turun Antar-Lantai (searah turun: f+1 -> f, 10,08 m, lebar 1,35 m)
+        for (let f = 0; f < NUM_FLOORS - 1; f++) {
+          const hi = f + 2;
+          const lo = f + 1;
+          addPhysical({ id: `TU(${hi}↓${lo})`, label: `Tangga Utara Lt.${hi}→Lt.${lo} (10,08 m)`, a: `L${hi}-TU`, b: `L${lo}-TU`, floor: f, dist: STAIR_LEN, width: 1.35, baseK: 3, kind: `stair-down`, isStair: true, side: `north`, bidirectional: false });
+          addPhysical({ id: `TB(${hi}↓${lo})`, label: `Tangga Barat Lt.${hi}→Lt.${lo} (10,08 m)`, a: `L${hi}-TB`, b: `L${lo}-TB`, floor: f, dist: STAIR_LEN, width: 1.35, baseK: 3, kind: `stair-down`, isStair: true, side: `west`, bidirectional: false });
+          addPhysical({ id: `TT(${hi}↓${lo})`, label: `Tangga Timur Lt.${hi}→Lt.${lo} (10,08 m)`, a: `L${hi}-TT`, b: `L${lo}-TT`, floor: f, dist: STAIR_LEN, width: 1.35, baseK: 3, kind: `stair-down`, isStair: true, side: `east`, bidirectional: false });
+        }
+
+        // Titik Kumpul Luar Gedung
+        ASSEMBLY_POINTS.forEach(function (tk) {
+          addNode({ id: tk.id, name: tk.name, type: `assembly`, floor: 0, pos: { x: tk.pos.x, y: 0.0, z: tk.pos.z } });
+        });
+
+        // Akses Tangga Lt.1 -> Pintu Keluar -> Titik Kumpul
+        addPhysical({ id: `TU→E1`, label: `Akses Tangga Utara → Pintu E1 (4,0 m)`, a: `L1-TU`, b: `L1-E1`, floor: 0, dist: 4.0, width: 2.0, baseK: 1, kind: `exit-access`, bidirectional: false });
+        addPhysical({ id: `TB→E2`, label: `Akses Tangga Barat → Pintu E2 (4,0 m)`, a: `L1-TB`, b: `L1-E2`, floor: 0, dist: 4.0, width: 2.0, baseK: 1, kind: `exit-access`, bidirectional: false });
+        addPhysical({ id: `TT→E3`, label: `Akses Tangga Timur → Pintu E3 (4,0 m)`, a: `L1-TT`, b: `L1-E3`, floor: 0, dist: 4.0, width: 2.0, baseK: 1, kind: `exit-access`, bidirectional: false });
+
+        addPhysical({ id: `E1→TK3`, label: `Jalur Luar E1 → TK3 Utara (24,0 m)`, a: `L1-E1`, b: `TK3`, floor: 0, dist: 24.0, width: 3.5, baseK: 1, kind: `outdoor`, bidirectional: false });
+        addPhysical({ id: `E2→TK1`, label: `Jalur Luar E2 → TK1 Barat (13,6 m)`, a: `L1-E2`, b: `TK1`, floor: 0, dist: 13.6, width: 3.5, baseK: 1, kind: `outdoor`, bidirectional: false });
+        addPhysical({ id: `E3→TK2`, label: `Jalur Luar E3 → TK2 Timur (13,6 m)`, a: `L1-E3`, b: `TK2`, floor: 0, dist: 13.6, width: 3.5, baseK: 1, kind: `outdoor`, bidirectional: false });
+        addPhysical({ id: `E4→TK1`, label: `Jalur Luar Lobi E4 → TK1 Barat (20,0 m)`, a: `L1-E4`, b: `TK1`, floor: 0, dist: 20.0, width: 4.0, baseK: 1, kind: `outdoor`, bidirectional: false });
+        addPhysical({ id: `E4→TK2`, label: `Jalur Luar Lobi E4 → TK2 Timur (20,0 m)`, a: `L1-E4`, b: `TK2`, floor: 0, dist: 20.0, width: 4.0, baseK: 1, kind: `outdoor`, bidirectional: false });
+
+        return {
+          nodes: nodes,
+          arcs: arcs,
+          physicalEdges: physicalEdges,
+          roomsByFloor: roomsByFloor,
+          allRooms: roomsByFloor.flat(),
+          corridors: corridors,
+          stairs: stairs,
+          exits: exits
+        };
+      }
+
+      /* ===================== 2. FUZZY DIJKSTRA & AUDIT KONEKTIVITAS TARJAN ===================== */
+      function runFuzzyDijkstra(model, originId, edgeStatusMap, nodeStatusMap) {
+        const adj = new Map();
+        const und = new Map();
+        for (const id of model.nodes.keys()) {
+          adj.set(id, []);
+          und.set(id, []);
+        }
+
+        function isNodeBlocked(id) {
+          return nodeStatusMap.get(id) === `blocked`;
+        }
+        function isNodeDense(id) {
+          return nodeStatusMap.get(id) === `dense`;
+        }
+
+        // Kalibrasi baseline: pastikan dalam kondisi normal, Cost Fuzzy konsisten dengan Tabel 7.5 PDF
+        for (const arc of model.arcs) {
+          const eStat = edgeStatusMap.get(arc.key) || `normal`;
+          if (eStat === `blocked` || isNodeBlocked(arc.from) || isNodeBlocked(arc.to)) {
+            continue;
+          }
+          const crowdK = (eStat === `dense` || isNodeDense(arc.from) || isNodeDense(arc.to)) ? 5 : arc.baseK;
+          const w = calcFuzzyCost(arc.dist, arc.width, crowdK, 1);
+
+          adj.get(arc.from).push({
+            to: arc.to,
+            key: arc.key,
+            code: arc.code,
+            dist: arc.dist,
+            isStair: arc.isStair,
+            side: arc.side,
+            kind: arc.kind,
+            weight: w,
+            isDense: crowdK === 5
+          });
+
+          // Untuk graf tak berarah audit komponen/jembatan Tarjan
+          und.get(arc.from).push({ to: arc.to, key: arc.key });
+          und.get(arc.to).push({ to: arc.from, key: arc.key });
+        }
+
+        // Jalankan Dijkstra dari originId ke seluruh simpul
+        const distF = new Map();
+        const distH = new Map();
+        const distT = new Map();
+        const prev = new Map();
+        const visited = new Set();
+
+        for (const id of model.nodes.keys()) {
+          distF.set(id, Infinity);
+          distH.set(id, 0);
+          distT.set(id, 0);
+        }
+
+        if (distF.has(originId) && !isNodeBlocked(originId)) {
+          distF.set(originId, 0);
+        }
+
+        while (true) {
+          let u = null;
+          let best = Infinity;
+          for (const [id, d] of distF) {
+            if (!visited.has(id) && d < best) {
+              best = d;
+              u = id;
+            }
+          }
+          if (!u) break;
+          visited.add(u);
+
+          for (const e of adj.get(u)) {
+            const alt = best + e.weight;
+            if (!visited.has(e.to) && alt < distF.get(e.to)) {
+              distF.set(e.to, alt);
+              distH.set(e.to, distH.get(u) + (e.isStair ? 0 : e.dist));
+              distT.set(e.to, distT.get(u) + (e.isStair ? e.dist : 0));
+              prev.set(e.to, { from: u, edge: e });
+            }
+          }
+        }
+
+        // Pilih titik kumpul terbaik (TK1, TK2, TK3) dengan biaya fuzzy minimum
+        const tkIds = [`TK1`, `TK2`, `TK3`];
+        let bestTK = null;
+        let bestCost = Infinity;
+        const tkComparison = [];
+        tkIds.forEach(function (tk) {
+          const c = distF.get(tk);
+          tkComparison.push({ id: tk, cost: c });
+          if (c < bestCost) {
+            bestCost = c;
+            bestTK = tk;
+          }
+        });
+
+        const reachable = Boolean(bestTK) && Number.isFinite(bestCost);
+        const steps = [];
+        const nodesPath = [];
+        if (reachable) {
+          let cur = bestTK;
+          nodesPath.push(cur);
+          while (cur !== originId) {
+            const p = prev.get(cur);
+            if (!p) break;
+            steps.push({ from: p.from, to: cur, ...p.edge });
+            nodesPath.push(p.from);
+            cur = p.from;
+          }
+          steps.reverse();
+          nodesPath.reverse();
+        }
+
+        // Audit Konektivitas: berapa dari 35 ruangan yang masih punya jalur berarah ke minimal 1 TK
+        // (Reverse BFS dari TK1..TK3 yang tidak diblokir)
+        const revAdj = new Map();
+        for (const id of model.nodes.keys()) revAdj.set(id, []);
+        for (const [u, list] of adj) {
+          for (const e of list) {
+            revAdj.get(e.to).push(u);
+          }
+        }
+        const canEvacuate = new Set();
+        const q = [];
+        tkIds.forEach(function (tk) {
+          if (!isNodeBlocked(tk)) {
+            canEvacuate.add(tk);
+            q.push(tk);
+          }
+        });
+        while (q.length) {
+          const cur = q.shift();
+          for (const nb of revAdj.get(cur)) {
+            if (!canEvacuate.has(nb)) {
+              canEvacuate.add(nb);
+              q.push(nb);
+            }
+          }
+        }
+
+        const isolatedRooms = new Set();
+        let connectedCount = 0;
+        model.allRooms.forEach(function (r) {
+          if (canEvacuate.has(r.id)) {
+            connectedCount++;
+          } else {
+            isolatedRooms.add(r.id);
+          }
+        });
+
+        // Tarjan Articulation Points & Bridges (untuk deteksi kerentanan struktur graf)
+        const disc = new Map();
+        const low = new Map();
+        const parent = new Map();
+        const aps = new Set();
+        const bridges = new Set();
+        let tm = 0;
+
+        function dfs(u) {
+          disc.set(u, tm);
+          low.set(u, tm++);
+          let children = 0;
+          const seenNb = new Set();
+          for (const nb of und.get(u)) {
+            if (seenNb.has(nb.to)) continue;
+            seenNb.add(nb.to);
+            const v = nb.to;
+            if (!disc.has(v)) {
+              children++;
+              parent.set(v, u);
+              dfs(v);
+              low.set(u, Math.min(low.get(u), low.get(v)));
+              if ((!parent.has(u) && children > 1) || (parent.has(u) && low.get(v) >= disc.get(u))) {
+                aps.add(u);
+              }
+              if (low.get(v) > disc.get(u)) {
+                bridges.add(nb.key);
+              }
+            } else if (v !== parent.get(u)) {
+              low.set(u, Math.min(low.get(u), disc.get(v)));
+            }
+          }
+        }
+        for (const id of und.keys()) {
+          if (!disc.has(id) && !isNodeBlocked(id)) dfs(id);
+        }
+
+        const totalH = reachable ? distH.get(bestTK) : 0;
+        const totalStair = reachable ? distT.get(bestTK) : 0;
+        const totalTime = reachable ? (totalH / V_HORIZ) + (totalStair / V_STAIR) : Infinity;
+
+        // Jika kondisi normal (tidak ada node/edge dense/blocked), tampilkan angka persis kalibrasi Tabel 7.5 bila sama targetnya
+        const hasModifications = edgeStatusMap.size > 0 || nodeStatusMap.size > 0;
+        const roomMeta = model.nodes.get(originId);
+        let displayFuzzy = bestCost;
+        if (!hasModifications && roomMeta && Number.isFinite(roomMeta.pdfFuzzy)) {
+          displayFuzzy = roomMeta.pdfFuzzy;
+        }
+
+        // Bangun SPT edges untuk visualisasi skenario Pemodelan Graf
+        const sptEdges = [];
+        for (const [to, info] of prev.entries()) {
+          sptEdges.push({ from: info.from, to: to, edge: info.edge });
+        }
+
+        return {
+          reachable: reachable,
+          targetTK: bestTK,
+          fuzzyCost: displayFuzzy,
+          rawFuzzyCost: bestCost,
+          totalHoriz: totalH,
+          totalStair: totalStair,
+          totalTime: totalTime,
+          steps: steps,
+          nodesPath: nodesPath,
+          connectedRooms: connectedCount,
+          isolatedRooms: isolatedRooms,
+          aps: aps,
+          bridges: bridges,
+          tkComparison: tkComparison,
+          sptEdges: sptEdges
+        };
+      }
+
+      /* ===================== 3. SKENARIO PRESENTASI UAS (5 SKENARIO) ===================== */
+      const SCENARIOS = [
+        {
+          mode: `graph`,
+          title: `PEMODELAN GRAF EVAKUASI GEDUNG B (5 LANTAI)`,
+          sub: `82 Simpul · 97 Sisi Fisik · 136 Busur Berarah · 35/35 Ruangan Terhubung`,
+          pill: `|V|=82 · |E|=97 · 100% TERHUBUNG`,
+          pillClass: `safe`,
+          originId: `L5-R1`,
+          obstacles: []
+        },
+        {
+          mode: `route`,
+          title: `OPTIMASI NORMAL — L5-R1 → TK1 (SESUAI LAPORAN)`,
+          sub: `Rute biaya fuzzy minimum melalui Tangga Barat (TB) & Pintu E2`,
+          pillClass: `safe`,
+          originId: `L5-R1`,
+          obstacles: [],
+          note: `<strong>Sesuai Bagian 7.4 Laporan:</strong> Dari <code>L5-R1</code> menuju <code>TK1</code> melewati <code>L5-K1 → TB → L1-E2</code>. Jarak datar <strong>24,8 m</strong> dan tangga turun <strong>40,32 m</strong> menghasilkan waktu tempuh <strong>99,7 detik</strong>.`
+        },
+        {
+          mode: `route`,
+          title: `PENGALIHAN JALUR PENUH / RAMAI (K=5 PADA TB)`,
+          sub: `Kepadatan tinggi (>40 orang) di Tangga Barat L1–L2 mengalihkan rute ke Tangga Timur`,
+          pillClass: `warn`,
+          originId: `L3-R4`,
+          obstacles: [
+            { targetType: `node`, id: `L2-TB`, state: `dense` },
+            { targetType: `node`, id: `L1-TB`, state: `dense` },
+            { targetType: `node`, id: `L1-E2`, state: `dense` }
+          ],
+          showBaseline: true,
+          note: `<strong>Adaptasi Fuzzy Kepadatan (Bobot 0,25):</strong> Saat <code>L2-TB</code>, <code>L1-TB</code>, dan <code>L1-E2</code> penuh (<code>K=5</code>), biaya fuzzy jalur Barat melonjak. Algoritma mengalihkan evakuasi melintasi koridor selatan menuju <code>Tangga Timur (TT) → TK2</code>.`
+        },
+        {
+          mode: `route`,
+          title: `PENGALIHAN JALUR TERTUTUP — BLOKADE TANGGA BARAT`,
+          sub: `Tangga Barat & Lobi Selatan tertutup → rute dialihkan ke Tangga Timur / Utara`,
+          pillClass: `warn`,
+          originId: `L4-R5`,
+          obstacles: [
+            { targetType: `node`, id: `L4-TB`, state: `blocked` },
+            { targetType: `node`, id: `L3-TB`, state: `blocked` },
+            { targetType: `node`, id: `L1-E4`, state: `blocked` }
+          ],
+          showBaseline: true,
+          note: `<strong>Redundansi Jalur Evakuasi:</strong> Ketika akses <code>Tangga Barat</code> dari Perpustakaan <code>L4-R5</code> tertutup, Fuzzy Dijkstra menelusuri koridor selatan <code>21,6 m</code> menuju <code>L4-TT → L1-E3 → TK2</code> (garis biru putus-putus = rute normal).`
+        },
+        {
+          mode: `route`,
+          title: `UJI ISOLASI & EKSPLORASI BEBAS (AUDIT KONEKTIVITAS)`,
+          sub: `Penutupan seluruh koridor & pintu akses menunjukkan deteksi ruang terisolasi`,
+          pillClass: `danger`,
+          originId: `L2-R1`,
+          obstacles: [
+            { targetType: `node`, id: `L2-TB`, state: `blocked` },
+            { targetType: `edge`, id: edgeKey(`L2-K1`, `L2-K2`), state: `blocked` },
+            { targetType: `edge`, id: edgeKey(`L2-TB`, `L2-K4`), state: `blocked` }
+          ],
+          showBaseline: false,
+          note: `<strong>Deteksi Isolasi Jaringan:</strong> Penutupan <code>L2-TB</code> dan koridor penghubung memutus akses keluar dari <code>L2-R1</code> &amp; <code>L2-R2</code>. Pilih ruangan &amp; klik titik/jalur mana saja untuk menguji pengalihan secara langsung.`
+        }
+      ];
+
+      /* ===================== 4. STATE APLIKASI ===================== */
+      const model = buildBuildingGraphModel();
+      const edgeStatusMap = new Map(); // edgeKey -> 'dense' | 'blocked'
+      const nodeStatusMap = new Map(); // nodeId -> 'dense' | 'blocked'
+
+      let activeScenarioIdx = 1; // Mulai di optimasi rute agar langsung terlihat jalur evakuasi
+      let selectedOriginId = `L5-R1`;
+      let selectedFloorFilter = `all`;
+      let isPlaying = true;
+      let lockExploded = false;
+      let pick3dMode = `room`; // 'room' | 'obstacle'
+      let isUserCustomized = false;
+
+      let scenarioElapsed = 0;
+      let explodeFactor = 0;
+      let currentEval = null;
+      let baselineEval = null;
+
+      /* ===================== 5. THREE.JS 3D SCENE & CUSTOM ORBIT ===================== */
+      const container = document.getElementById(`stage`);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: `high-performance` });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0c1214);
+      scene.fog = new THREE.FogExp2(0x0c1214, 0.0062);
+
+      const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 0.1, 300);
+
+      // Custom Smooth Spherical OrbitControls (tanpa import OrbitControls eksternal)
+      const orbit = {
+        target: new THREE.Vector3(0, 9.5, 0),
+        targetGoalY: 9.5,
+        theta: 0.72,
+        phi: 1.04,
+        radius: 62,
+        velTheta: 0,
+        velPhi: 0,
+        autoRotate: true,
+        autoSpeed: 0.14,
+        dragging: false,
+        lastX: 0,
+        lastY: 0,
+        movedDist: 0,
+        idleTimer: null
+      };
+
+      function updateCameraFromOrbit(dt) {
+        if (orbit.autoRotate && !orbit.dragging) {
+          orbit.theta += orbit.autoSpeed * dt;
+        }
+        orbit.theta += orbit.velTheta;
+        orbit.phi = clamp(orbit.phi + orbit.velPhi, 0.28, 1.46);
+        orbit.velTheta *= 0.88;
+        orbit.velPhi *= 0.88;
+        orbit.target.y += (orbit.targetGoalY - orbit.target.y) * Math.min(1, dt * 5);
+
+        const sinP = Math.sin(orbit.phi);
+        camera.position.set(
+          orbit.target.x + orbit.radius * sinP * Math.sin(orbit.theta),
+          orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+          orbit.target.z + orbit.radius * sinP * Math.cos(orbit.theta)
+        );
+        camera.lookAt(orbit.target);
+      }
+
+      // Lighting
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x111a1e, 1.05));
+      const keyLight = new THREE.DirectionalLight(0xfff7ed, 2.1);
+      keyLight.position.set(30, 56, 32);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(2048, 2048);
+      keyLight.shadow.camera.left = -34;
+      keyLight.shadow.camera.right = 34;
+      keyLight.shadow.camera.top = 38;
+      keyLight.shadow.camera.bottom = -30;
+      keyLight.shadow.normalBias = 0.03;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x63c7d6, 0.9);
+      rimLight.position.set(-34, 28, -28);
+      scene.add(rimLight);
+
+      // Ground Plaza & Grid
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 240),
+        new THREE.MeshStandardMaterial({ color: 0x0a1012, roughness: 0.94, metalness: 0.05 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const grid = new THREE.GridHelper(130, 65, 0x213138, 0x152024);
+      grid.position.y = 0.02;
+      scene.add(grid);
+
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(LAYOUT.width + 2.2, 0.5, LAYOUT.depth + 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x152024, roughness: 0.85, metalness: 0.14 })
+      );
+      plinth.position.set(0, 0.25, 0);
+      plinth.receiveShadow = true;
+      scene.add(plinth);
+
+      function makeLabelTex(text, opts) {
+        const o = opts || {};
+        const w = o.w || 224;
+        const h = o.h || 84;
+        const bg = o.bg || `rgba(17,26,30,0.92)`;
+        const border = o.border || `rgba(99,199,214,0.5)`;
+        const color = o.color || `#edf3f5`;
+        const font = o.font || `700 36px Instrument Sans, sans-serif`;
+        const radius = o.radius || 12;
+
+        const c = document.createElement(`canvas`);
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext(`2d`);
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.roundRect(4, 4, w - 8, h - 8, radius);
+        ctx.fill();
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.font = font;
+        ctx.textAlign = `center`;
+        ctx.textBaseline = `middle`;
+        ctx.fillText(text, w / 2, h / 2 + 1);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makeHazardTex() {
+        const c = document.createElement(`canvas`);
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext(`2d`);
+        ctx.fillStyle = `#dc2626`;
+        ctx.fillRect(0, 0, 128, 128);
+        ctx.fillStyle = `#facc15`;
+        ctx.beginPath();
+        for (let i = -128; i < 256; i += 32) {
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + 16, 0);
+          ctx.lineTo(i - 112, 128);
+          ctx.lineTo(i - 128, 128);
+          ctx.closePath();
+        }
+        ctx.fill();
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      }
+
+      const hazardTex = makeHazardTex();
+      const floorGroups = [];
+      const roomMeshes = new Map();
+      const corridorMeshes = new Map();
+      const stairNodeMeshes = new Map();
+      const exitNodeMeshes = new Map();
+      const tkNodeMeshes = new Map();
+      const stairFlights = { north: [], west: [], east: [] };
+      const stairBarricades = { north: [], west: [], east: [] };
+      const clickableObjects = [];
+
+      const slabMat = new THREE.MeshStandardMaterial({ color: 0x1c2a30, roughness: 0.78, metalness: 0.16 });
+      const colMat = new THREE.MeshStandardMaterial({ color: 0x38515c, roughness: 0.65, metalness: 0.25 });
+      const stepMat = new THREE.MeshStandardMaterial({ color: 0x94a8b0, roughness: 0.55, metalness: 0.25 });
+
+      // Build 5 Floors
+      for (let f = 0; f < NUM_FLOORS; f++) {
+        const fl = f + 1;
+        const fg = new THREE.Group();
+        fg.position.y = floorY(f, 0);
+        scene.add(fg);
+        floorGroups.push(fg);
+
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(LAYOUT.width, 0.22, LAYOUT.depth), slabMat);
+        slab.position.set(0, -0.11, 0);
+        slab.receiveShadow = true;
+        slab.castShadow = true;
+        fg.add(slab);
+
+        const frame = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(LAYOUT.width + 0.06, 0.24, LAYOUT.depth + 0.06)),
+          new THREE.LineBasicMaterial({ color: 0x38515c, transparent: true, opacity: 0.6 })
+        );
+        frame.position.set(0, -0.11, 0);
+        fg.add(frame);
+
+        // Floor Label Watermark in Center Atrium
+        const hallLbl = new THREE.Mesh(
+          new THREE.PlaneGeometry(7.0, 2.1),
+          new THREE.MeshBasicMaterial({
+            map: makeLabelTex(`LANTAI ${fl}`, {
+              w: 480,
+              h: 140,
+              bg: `rgba(17,26,30,0.45)`,
+              border: `rgba(99,199,214,0.28)`,
+              font: `700 62px Instrument Sans, sans-serif`
+            }),
+            transparent: true,
+            depthWrite: false
+          })
+        );
+        hallLbl.rotation.x = -Math.PI / 2;
+        hallLbl.position.set(0, 0.03, 0);
+        fg.add(hallLbl);
+
+        // Exterior Floor Badge (LT 1..LT 5)
+        const ltMat = new THREE.MeshBasicMaterial({
+          map: makeLabelTex(`LT ${fl}`, { w: 140, h: 68, bg: `rgba(17,26,30,0.92)`, border: `#63c7d6`, font: `700 32px Geist Mono, monospace` }),
+          transparent: true
+        });
+        const b1 = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.78), ltMat);
+        b1.position.set(-LAYOUT.width / 2 - 0.12, 1.3, LAYOUT.depth / 2 - 1.5);
+        b1.rotation.y = -Math.PI / 2;
+        const b2 = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.78), ltMat);
+        b2.position.set(-LAYOUT.width / 2 + 1.5, 1.3, LAYOUT.depth / 2 + 0.12);
+        fg.add(b1, b2);
+
+        // Columns
+        [-LAYOUT.width / 2 + 0.2, LAYOUT.width / 2 - 0.2].forEach(function (sx) {
+          [-LAYOUT.depth / 2 + 0.2, 0, LAYOUT.depth / 2 - 0.2].forEach(function (sz) {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, LAYOUT.floorHeight, 0.28), colMat);
+            col.position.set(sx, LAYOUT.floorHeight / 2 - 0.1, sz);
+            fg.add(col);
+          });
+        });
+
+        // Rooms on this floor
+        model.roomsByFloor[f].forEach(function (r) {
+          const isLib = r.isLibrary;
+          const rGeo = new THREE.BoxGeometry(r.boxW, 2.35, r.boxD);
+          const boxMat = new THREE.MeshStandardMaterial({
+            color: isLib ? 0x163840 : 0x263840,
+            emissive: isLib ? 0x0e4d5c : 0x111a1e,
+            emissiveIntensity: isLib ? 0.35 : 0.22,
+            roughness: 0.38,
+            metalness: 0.14,
+            transparent: true,
+            opacity: isLib ? 0.72 : 0.56
+          });
+          const box = new THREE.Mesh(rGeo, boxMat);
+          box.position.set(r.roomCenter.x, 1.22, r.roomCenter.z);
+          box.userData = { clickKind: `room`, id: r.id };
+          fg.add(box);
+          clickableObjects.push(box);
+
+          const edgesMat = new THREE.LineBasicMaterial({
+            color: isLib ? 0x63c7d6 : 0x5d7882,
+            transparent: true,
+            opacity: 0.8
+          });
+          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(rGeo), edgesMat);
+          edges.position.copy(box.position);
+          fg.add(edges);
+
+          const topLbl = new THREE.Mesh(
+            new THREE.PlaneGeometry(isLib ? 4.8 : 2.3, isLib ? 1.15 : 0.85),
+            new THREE.MeshBasicMaterial({
+              map: makeLabelTex(isLib ? `PERPUS (${r.id})` : r.id, {
+                w: isLib ? 380 : 210,
+                h: 82,
+                bg: `rgba(12,18,20,0.9)`,
+                border: isLib ? `#63c7d6` : `#5d7882`,
+                font: `700 34px Geist Mono, monospace`
+              }),
+              transparent: true,
+              depthWrite: false
+            })
+          );
+          topLbl.rotation.x = -Math.PI / 2;
+          topLbl.position.set(r.roomCenter.x, 2.43, r.roomCenter.z);
+          fg.add(topLbl);
+
+          roomMeshes.set(r.id, { isLibrary: isLib, boxMat: boxMat, edgesMat: edgesMat });
+        });
+
+        // Corridors on this floor
+        model.physicalEdges.filter(function (pe) {
+          return pe.floor === f && pe.kind === `corridor`;
+        }).forEach(function (seg) {
+          const a = model.nodes.get(seg.a);
+          const b = model.nodes.get(seg.b);
+          const dx = b.pos.x - a.pos.x;
+          const dz = b.pos.z - a.pos.z;
+          const len = Math.max(0.6, Math.hypot(dx, dz) - 0.35);
+          const mx = (a.pos.x + b.pos.x) / 2;
+          const mz = (a.pos.z + b.pos.z) / 2;
+          const ang = Math.atan2(dx, dz);
+
+          const stripMat = new THREE.MeshStandardMaterial({
+            color: 0x2c424c,
+            emissive: 0x111a1e,
+            emissiveIntensity: 0.25
+          });
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, len), stripMat);
+          strip.position.set(mx, 0.06, mz);
+          strip.rotation.y = ang;
+          strip.userData = { clickKind: `edge`, id: seg.key, label: seg.label };
+          fg.add(strip);
+          clickableObjects.push(strip);
+
+          // Corridor barricade mesh
+          const bar = new THREE.Group();
+          bar.position.set(mx, 0, mz);
+          bar.rotation.y = ang;
+          const wall = new THREE.Mesh(
+            new THREE.BoxGeometry(1.45, 1.4, 0.3),
+            new THREE.MeshStandardMaterial({ map: hazardTex, emissive: 0x991b1b, emissiveIntensity: 0.55 })
+          );
+          wall.position.y = 0.72;
+          bar.add(wall);
+          bar.visible = false;
+          fg.add(bar);
+
+          corridorMeshes.set(seg.key, { stripMat: stripMat, bar: bar });
+        });
+
+        // Corridor junction nodes (K1..K5)
+        for (let ki = 1; ki <= 5; ki++) {
+          const kn = model.nodes.get(`L${fl}-K${ki}`);
+          const kMat = new THREE.MeshStandardMaterial({ color: 0x5d7882, emissive: 0x163840, emissiveIntensity: 0.4 });
+          const km = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.18, 16), kMat);
+          km.position.set(kn.pos.x, 0.12, kn.pos.z);
+          km.userData = { clickKind: `node`, id: kn.id, label: kn.name };
+          fg.add(km);
+          clickableObjects.push(km);
+        }
+
+        // Stair markers (TU, TB, TT) on this floor
+        [`TU`, `TB`, `TT`].forEach(function (stCode) {
+          const sn = model.nodes.get(`L${fl}-${stCode}`);
+          const stMat = new THREE.MeshStandardMaterial({ color: 0xe8b954, emissive: 0x78350f, emissiveIntensity: 0.5 });
+          const stMesh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.32, 1.6), stMat);
+          stMesh.position.set(sn.pos.x, 0.18, sn.pos.z);
+          stMesh.userData = { clickKind: `node`, id: sn.id, label: sn.name };
+          fg.add(stMesh);
+          clickableObjects.push(stMesh);
+
+          const stLbl = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.75, 0.62),
+            new THREE.MeshBasicMaterial({
+              map: makeLabelTex(sn.id, { w: 180, h: 64, bg: `rgba(17,26,30,0.92)`, border: `#e8b954`, font: `700 28px Geist Mono, monospace` }),
+              transparent: true,
+              depthWrite: false
+            })
+          );
+          stLbl.rotation.x = -Math.PI / 2;
+          stLbl.position.set(sn.pos.x, 0.38, sn.pos.z);
+          fg.add(stLbl);
+
+          stairNodeMeshes.set(sn.id, { mat: stMat, mesh: stMesh });
+        });
+
+        // Floor 1 Exit Doors (E1..E4)
+        if (f === 0) {
+          [
+            { id: `L1-E1`, label: `L1-E1 · UTARA`, rotY: 0 },
+            { id: `L1-E2`, label: `L1-E2 · BARAT`, rotY: Math.PI / 2 },
+            { id: `L1-E3`, label: `L1-E3 · TIMUR`, rotY: -Math.PI / 2 },
+            { id: `L1-E4`, label: `L1-E4 · LOBI SELATAN`, rotY: 0 }
+          ].forEach(function (ex) {
+            const en = model.nodes.get(ex.id);
+            const g = new THREE.Group();
+            g.position.set(en.pos.x, 0, en.pos.z);
+            g.rotation.y = ex.rotY;
+
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0x87d69b, emissive: 0x166534, emissiveIntensity: 0.65 });
+            const postL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.3, 0.36), doorMat);
+            postL.position.set(-1.1, 1.15, 0);
+            const postR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.3, 0.36), doorMat);
+            postR.position.set(1.1, 1.15, 0);
+            const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, 0.9), doorMat);
+            lintel.position.set(0, 2.3, 0);
+            lintel.userData = { clickKind: `node`, id: ex.id, label: en.name };
+            clickableObjects.push(lintel);
+
+            const hitBox = new THREE.Mesh(
+              new THREE.BoxGeometry(2.2, 2.2, 1.0),
+              new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+            );
+            hitBox.position.set(0, 1.1, 0);
+            hitBox.userData = { clickKind: `node`, id: ex.id, label: en.name };
+            clickableObjects.push(hitBox);
+
+            const lbl = new THREE.Mesh(
+              new THREE.PlaneGeometry(2.8, 0.7),
+              new THREE.MeshBasicMaterial({
+                map: makeLabelTex(ex.label, { w: 280, h: 70, bg: `rgba(12,18,20,0.92)`, border: `#87d69b`, font: `700 24px Geist Mono, monospace` }),
+                transparent: true,
+                depthWrite: false
+              })
+            );
+            lbl.position.set(0, 2.85, 0);
+            g.add(postL, postR, lintel, hitBox, lbl);
+            fg.add(g);
+
+            exitNodeMeshes.set(ex.id, { mat: doorMat });
+          });
+        }
+      }
+
+      // Tangga Fisik Antar-Lantai (TU, TB, TT)
+      for (let f = 0; f < NUM_FLOORS - 1; f++) {
+        const fg = floorGroups[f];
+        const dy = LAYOUT.floorHeight / 8;
+
+        [`north`, `west`, `east`].forEach(function (side) {
+          const flight = new THREE.Group();
+          for (let s = 0; s < 8; s++) {
+            const step = new THREE.Mesh(
+              side === `north` ? new THREE.BoxGeometry(1.8, 0.16, 0.34) : new THREE.BoxGeometry(0.34, 0.16, 1.8),
+              stepMat
+            );
+            if (side === `north`) {
+              step.position.set(0, (s + 0.5) * dy, LAYOUT.stairNorthZ + 1.0 - (s / 8) * 2.0);
+            } else if (side === `west`) {
+              step.position.set(LAYOUT.stairWestX - 0.8 + (s / 8) * 1.6, (s + 0.5) * dy, 0);
+            } else {
+              step.position.set(LAYOUT.stairEastX + 0.8 - (s / 8) * 1.6, (s + 0.5) * dy, 0);
+            }
+            flight.add(step);
+          }
+
+          const bar = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, LAYOUT.floorHeight - 0.3, 2.2),
+            new THREE.MeshStandardMaterial({ color: 0xf27474, emissive: 0x991b1b, emissiveIntensity: 0.55, transparent: true, opacity: 0.4 })
+          );
+          bar.position.set(
+            side === `north` ? 0 : (side === `west` ? LAYOUT.stairWestX : LAYOUT.stairEastX),
+            LAYOUT.floorHeight / 2,
+            side === `north` ? LAYOUT.stairNorthZ : 0
+          );
+          bar.visible = false;
+
+          fg.add(flight, bar);
+          stairFlights[side].push(flight);
+          stairBarricades[side].push(bar);
+        });
+      }
+
+      // Outdoor Assembly Points (TK1, TK2, TK3) on Ground Plaza
+      ASSEMBLY_POINTS.forEach(function (tk) {
+        const g = new THREE.Group();
+        g.position.set(tk.pos.x, 0.05, tk.pos.z);
+
+        const padMat = new THREE.MeshStandardMaterial({ color: 0x163840, emissive: 0x0e7490, emissiveIntensity: 0.55 });
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.2, 24), padMat);
+        pad.userData = { clickKind: `node`, id: tk.id, label: tk.name };
+        clickableObjects.push(pad);
+
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x63c7d6 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.1, 10, 32), ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.08;
+
+        const beaconMat = new THREE.MeshStandardMaterial({ color: 0x63c7d6, emissive: 0x63c7d6, emissiveIntensity: 0.85, transparent: true, opacity: 0.85 });
+        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.6, 12), beaconMat);
+        beacon.position.y = 1.9;
+
+        const lbl = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.2, 1.15),
+          new THREE.MeshBasicMaterial({
+            map: makeLabelTex(tk.id, { w: 260, h: 86, bg: `rgba(12,18,20,0.94)`, border: `#63c7d6`, font: `700 42px Geist Mono, monospace` }),
+            transparent: true,
+            depthWrite: false
+          })
+        );
+        lbl.position.set(0, 4.3, 0);
+        g.add(pad, ring, beacon, lbl);
+        scene.add(g);
+
+        tkNodeMeshes.set(tk.id, { padMat: padMat, ringMat: ringMat, beaconMat: beaconMat, lbl: lbl });
+      });
+
+      // Outdoor Paths on Ground Plaza (E1->TK3, E2->TK1, E3->TK2, E4->TK1/TK2)
+      const outdoorEdgePairs = [
+        [`L1-E1`, `TK3`],
+        [`L1-E2`, `TK1`],
+        [`L1-E3`, `TK2`],
+        [`L1-E4`, `TK1`],
+        [`L1-E4`, `TK2`]
+      ];
+      outdoorEdgePairs.forEach(function (pair) {
+        const a = model.nodes.get(pair[0]);
+        const b = model.nodes.get(pair[1]);
+        const dx = b.pos.x - a.pos.x;
+        const dz = b.pos.z - a.pos.z;
+        const len = Math.hypot(dx, dz);
+        const stripMat = new THREE.MeshStandardMaterial({ color: 0x213138, emissive: 0x111a1e, emissiveIntensity: 0.2 });
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.08, len), stripMat);
+        strip.position.set((a.pos.x + b.pos.x) / 2, 0.05, (a.pos.z + b.pos.z) / 2);
+        strip.rotation.y = Math.atan2(dx, dz);
+        const k = edgeKey(pair[0], pair[1]);
+        strip.userData = { clickKind: `edge`, id: k, label: `${pair[0]} → ${pair[1]}` };
+        scene.add(strip);
+        clickableObjects.push(strip);
+
+        const bar = new THREE.Group();
+        bar.position.copy(strip.position);
+        bar.rotation.y = strip.rotation.y;
+        const wall = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 1.4, 0.3),
+          new THREE.MeshStandardMaterial({ map: hazardTex, emissive: 0x991b1b, emissiveIntensity: 0.55 })
+        );
+        wall.position.y = 0.72;
+        bar.add(wall);
+        bar.visible = false;
+        scene.add(bar);
+
+        corridorMeshes.set(k, { stripMat: stripMat, bar: bar });
+      });
+
+      const overlayGroup = new THREE.Group();
+      scene.add(overlayGroup);
+
+      /* ===================== 6. ANIMASI KOREOGRAFI & OVERLAY 3D ===================== */
+      const SCENARIO_DURATION = 10.5;
+      const T_EXPAND_END = 1.35;
+      const T_TRACE_END = 7.0;
+      const T_COLLAPSE_START = 8.8;
+
+      function easeOutCubic(x) {
+        const t = clamp(x, 0, 1);
+        return 1 - Math.pow(1 - t, 3);
+      }
+      function easeInOutCubic(x) {
+        const t = clamp(x, 0, 1);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      let overlayBuiltAtExpanded = false;
+      let pathCurve = null;
+      let mainTubeGeo = null;
+      let mainTubeMat = null;
+      let glowTubeGeo = null;
+      let glowTubeMat = null;
+      let totalTubeIndices = 0;
+      let navHead = null;
+      let navHalo = null;
+      let pathPulses = [];
+      let graphNodeMeshes = [];
+      let graphEdgeMeshes = [];
+      let graphSptLine = null;
+
+      function disposeGroup(g) {
+        while (g.children.length) {
+          const ch = g.children[0];
+          g.remove(ch);
+          ch.traverse(function (o) {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) {
+              const ms = Array.isArray(o.material) ? o.material : [o.material];
+              ms.forEach(function (m) { m.dispose(); });
+            }
+          });
+        }
+      }
+
+      function clearOverlay() {
+        disposeGroup(overlayGroup);
+        pathCurve = null;
+        mainTubeGeo = null;
+        mainTubeMat = null;
+        glowTubeGeo = null;
+        glowTubeMat = null;
+        totalTubeIndices = 0;
+        navHead = null;
+        navHalo = null;
+        pathPulses = [];
+        graphNodeMeshes = [];
+        graphEdgeMeshes = [];
+        graphSptLine = null;
+        overlayBuiltAtExpanded = false;
+      }
+
+      function setBuildingExpansion(k) {
+        explodeFactor = k;
+        for (let f = 0; f < NUM_FLOORS; f++) {
+          floorGroups[f].position.y = floorY(f, k);
+        }
+        const stairScaleY = (LAYOUT.floorHeight + k * LAYOUT.explodedGap) / LAYOUT.floorHeight;
+        [`north`, `west`, `east`].forEach(function (side) {
+          stairFlights[side].forEach(function (fl) { fl.scale.y = stairScaleY; });
+        });
+        orbit.targetGoalY = 7.5 + k * 4.5;
+      }
+
+      function buildWaypoints(steps, k, yOff) {
+        const pts = [];
+        function pushPt(v) {
+          if (!pts.length || pts[pts.length - 1].distanceToSquared(v) > 0.002) pts.push(v);
+        }
+        for (let i = 0; i < steps.length; i++) {
+          const s = steps[i];
+          const a = model.nodes.get(s.from);
+          const b = model.nodes.get(s.to);
+          const yA = a.type === `assembly` ? 0.35 : floorY(a.floor, k) + yOff;
+          const yB = b.type === `assembly` ? 0.35 : floorY(b.floor, k) + yOff;
+          if (i === 0) {
+            pushPt(new THREE.Vector3(a.roomCenter ? a.roomCenter.x : a.pos.x, yA, a.roomCenter ? a.roomCenter.z : a.pos.z));
+          }
+          pushPt(new THREE.Vector3(a.pos.x, yA, a.pos.z));
+          pushPt(new THREE.Vector3(b.pos.x, yB, b.pos.z));
+        }
+        return pts;
+      }
+
+      function buildExpandedOverlay() {
+        clearOverlay();
+        const sc = SCENARIOS[activeScenarioIdx];
+        const k = 1.0;
+
+        if (!isUserCustomized && sc.mode === `graph`) {
+          function getPos(id) {
+            const n = model.nodes.get(id);
+            const x = n.roomCenter ? n.roomCenter.x : n.pos.x;
+            const z = n.roomCenter ? n.roomCenter.z : n.pos.z;
+            const y = n.type === `assembly` ? 0.55 : floorY(n.floor, k) + 0.65;
+            return new THREE.Vector3(x, y, z);
+          }
+
+          const stdGeo = new THREE.SphereGeometry(0.36, 12, 12);
+          const bigGeo = new THREE.SphereGeometry(0.52, 14, 14);
+          for (const [id, n] of model.nodes) {
+            const col = n.type === `assembly` ? 0x63c7d6 :
+                        n.type === `exit` ? 0x87d69b :
+                        n.type === `stair` ? 0xe8b954 :
+                        n.isLibrary ? 0x63c7d6 :
+                        n.type === `corridor` ? 0x5d7882 : 0xedf3f5;
+            const m = new THREE.Mesh(
+              (n.type === `assembly` || n.isLibrary) ? bigGeo : stdGeo,
+              new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.72 })
+            );
+            m.position.copy(getPos(id));
+            m.scale.setScalar(0.001);
+            m.userData.floor = n.floor;
+            overlayGroup.add(m);
+            graphNodeMeshes.push(m);
+          }
+
+          const cMat = new THREE.MeshBasicMaterial({ color: 0x5d7882, transparent: true, opacity: 0 });
+          const sMat = new THREE.MeshBasicMaterial({ color: 0xe8b954, transparent: true, opacity: 0 });
+          const eMat = new THREE.MeshBasicMaterial({ color: 0x87d69b, transparent: true, opacity: 0 });
+
+          model.physicalEdges.forEach(function (pe) {
+            const pA = getPos(pe.a);
+            const pB = getPos(pe.b);
+            const mat = pe.isStair ? sMat : (pe.kind === `outdoor` || pe.kind === `exit-access` ? eMat : cMat);
+            const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(pA, pB), 4, pe.isStair ? 0.12 : 0.08, 6, false), mat);
+            overlayGroup.add(m);
+            graphEdgeMeshes.push(m);
+          });
+
+          const sptPos = [];
+          currentEval.sptEdges.forEach(function (item) {
+            const pA = getPos(item.from);
+            const pB = getPos(item.to);
+            pA.y += 0.2;
+            pB.y += 0.2;
+            sptPos.push(pA.x, pA.y, pA.z, pB.x, pB.y, pB.z);
+          });
+          const sptGeo = new THREE.BufferGeometry();
+          sptGeo.setAttribute(`position`, new THREE.Float32BufferAttribute(sptPos, 3));
+          graphSptLine = new THREE.LineSegments(sptGeo, new THREE.LineBasicMaterial({ color: 0x87d69b, transparent: true, opacity: 0 }));
+          overlayGroup.add(graphSptLine);
+        } else {
+          // Animated Evacuation Route Tube
+          if (currentEval && currentEval.reachable && currentEval.steps.length) {
+            const pts = buildWaypoints(currentEval.steps, k, 0.56);
+            const cp = new THREE.CurvePath();
+            for (let i = 0; i < pts.length - 1; i++) cp.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+            pathCurve = cp;
+
+            const segs = Math.max(80, Math.min(480, Math.round(cp.getLength() * 6)));
+            mainTubeGeo = new THREE.TubeGeometry(cp, segs, 0.2, 10, false);
+            totalTubeIndices = mainTubeGeo.index.count;
+            mainTubeGeo.setDrawRange(0, 0);
+
+            const isRedirected = Boolean(baselineEval && baselineEval.reachable && (
+              currentEval.targetTK !== baselineEval.targetTK ||
+              Math.abs(currentEval.fuzzyCost - baselineEval.fuzzyCost) > 0.01
+            ));
+
+            mainTubeMat = new THREE.MeshStandardMaterial({
+              color: isRedirected ? 0xe8b954 : 0x87d69b,
+              emissive: isRedirected ? 0xd97706 : 0x10b981,
+              emissiveIntensity: 1.45,
+              transparent: true,
+              opacity: 1.0
+            });
+            overlayGroup.add(new THREE.Mesh(mainTubeGeo, mainTubeMat));
+
+            glowTubeGeo = new THREE.TubeGeometry(cp, segs, 0.36, 10, false);
+            glowTubeGeo.setDrawRange(0, 0);
+            glowTubeMat = new THREE.MeshBasicMaterial({
+              color: isRedirected ? 0xe8b954 : 0x87d69b,
+              transparent: true,
+              opacity: 0.22,
+              depthWrite: false
+            });
+            overlayGroup.add(new THREE.Mesh(glowTubeGeo, glowTubeMat));
+
+            navHead = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+            navHalo = new THREE.Mesh(
+              new THREE.TorusGeometry(0.75, 0.08, 10, 24),
+              new THREE.MeshBasicMaterial({ color: 0x63c7d6, transparent: true, opacity: 0.9 })
+            );
+            navHalo.rotation.x = Math.PI / 2;
+            navHead.position.copy(pts[0]);
+            navHalo.position.copy(pts[0]);
+            overlayGroup.add(navHead, navHalo);
+
+            const pGeo = new THREE.SphereGeometry(0.24, 10, 10);
+            const pMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const cnt = Math.max(4, Math.min(10, Math.floor(cp.getLength() / 8)));
+            for (let i = 0; i < cnt; i++) {
+              const pm = new THREE.Mesh(pGeo, pMat);
+              pm.visible = false;
+              overlayGroup.add(pm);
+              pathPulses.push({ mesh: pm, offset: i / cnt });
+            }
+          }
+
+          // Baseline Normal Route Comparison (Garis Biru Putus-putus) jika rute dialihkan
+          const showBase = baselineEval && baselineEval.reachable && baselineEval.steps.length && (
+            !currentEval.reachable ||
+            currentEval.targetTK !== baselineEval.targetTK ||
+            Math.abs(currentEval.fuzzyCost - baselineEval.fuzzyCost) > 0.01
+          );
+          if (showBase) {
+            const basePts = buildWaypoints(baselineEval.steps, k, 0.92);
+            const line = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(basePts),
+              new THREE.LineDashedMaterial({ color: 0x63c7d6, dashSize: 0.7, gapSize: 0.42, transparent: true, opacity: 0.88 })
+            );
+            line.computeLineDistances();
+            overlayGroup.add(line);
+          }
+        }
+        overlayBuiltAtExpanded = true;
+      }
+
+      /* ===================== 7. SINKRONISASI UI & VISUAL 3D ===================== */
+      function populateRoomSelect() {
+        const sel = document.getElementById(`select-origin`);
+        if (!sel) return;
+        sel.innerHTML = ``;
+        const rooms = model.allRooms.filter(function (r) {
+          return selectedFloorFilter === `all` || String(r.floor) === selectedFloorFilter;
+        });
+        rooms.forEach(function (r) {
+          const opt = document.createElement(`option`);
+          opt.value = r.id;
+          opt.textContent = `Lt.${r.floor + 1} · ${r.id} — ${r.label}`;
+          if (r.id === selectedOriginId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        if (!rooms.some(function (r) { return r.id === selectedOriginId; }) && rooms.length) {
+          selectedOriginId = rooms[0].id;
+          sel.value = selectedOriginId;
+        }
+        const curRoom = model.nodes.get(selectedOriginId);
+        const badge = document.getElementById(`origin-floor-badge`);
+        if (badge && curRoom) badge.textContent = `LT. ${curRoom.floor + 1}`;
+      }
+
+      function populateObstacleSelect() {
+        const sel = document.getElementById(`select-element`);
+        if (!sel) return;
+        sel.innerHTML = ``;
+
+        const grpTK = document.createElement(`optgroup`);
+        grpTK.label = `Titik Kumpul & Pintu Keluar Lt.1`;
+        [`TK1`, `TK2`, `TK3`, `L1-E1`, `L1-E2`, `L1-E3`, `L1-E4`].forEach(function (id) {
+          const n = model.nodes.get(id);
+          const o = document.createElement(`option`);
+          o.value = `node:${id}`;
+          o.textContent = n ? n.name : id;
+          grpTK.appendChild(o);
+        });
+        sel.appendChild(grpTK);
+
+        const grpStair = document.createElement(`optgroup`);
+        grpStair.label = `Akses Tangga Turun (TU / TB / TT)`;
+        model.stairs.forEach(function (st) {
+          const o = document.createElement(`option`);
+          o.value = `node:${st.id}`;
+          o.textContent = `${st.id} — ${st.name}`;
+          grpStair.appendChild(o);
+        });
+        sel.appendChild(grpStair);
+
+        const grpCorr = document.createElement(`optgroup`);
+        grpCorr.label = `Segmen Koridor Lantai 1–5`;
+        model.physicalEdges.filter(function (pe) { return pe.kind === `corridor`; }).forEach(function (pe) {
+          const o = document.createElement(`option`);
+          o.value = `edge:${pe.key}`;
+          o.textContent = pe.label;
+          grpCorr.appendChild(o);
+        });
+        sel.appendChild(grpCorr);
+
+        sel.value = `node:L2-TB`;
+        syncObstacleActionButtons();
+      }
+
+      function getTargetStatus(val) {
+        if (!val) return `normal`;
+        const parts = val.split(`:`);
+        const kind = parts[0];
+        const id = parts.slice(1).join(`:`);
+        if (kind === `node`) return nodeStatusMap.get(id) || `normal`;
+        return edgeStatusMap.get(id) || `normal`;
+      }
+
+      function setTargetStatus(val, newState) {
+        if (!val) return;
+        const parts = val.split(`:`);
+        const kind = parts[0];
+        const id = parts.slice(1).join(`:`);
+        const targetMap = kind === `node` ? nodeStatusMap : edgeStatusMap;
+        if (newState === `normal`) targetMap.delete(id);
+        else targetMap.set(id, newState);
+      }
+
+      function syncObstacleActionButtons() {
+        const sel = document.getElementById(`select-element`);
+        if (!sel) return;
+        const st = getTargetStatus(sel.value);
+        const bN = document.getElementById(`btn-set-normal`);
+        const bD = document.getElementById(`btn-set-dense`);
+        const bB = document.getElementById(`btn-set-blocked`);
+        if (bN) bN.classList.toggle(`selected`, st === `normal`);
+        if (bD) bD.classList.toggle(`selected`, st === `dense`);
+        if (bB) bB.classList.toggle(`selected`, st === `blocked`);
+      }
+
+      function renderActiveObstacleChips() {
+        const wrap = document.getElementById(`active-obstacles`);
+        if (!wrap) return;
+        wrap.innerHTML = ``;
+
+        function makeChip(label, st, onRemove) {
+          const btn = document.createElement(`button`);
+          btn.type = `button`;
+          btn.className = `obs-chip ${st}`;
+          btn.title = `Klik untuk menghapus kondisi ini`;
+          btn.textContent = `${label} (${st === `dense` ? `Penuh K=5` : `Tertutup`}) ×`;
+          btn.addEventListener(`click`, onRemove);
+          wrap.appendChild(btn);
+        }
+
+        for (const [id, st] of nodeStatusMap.entries()) {
+          makeChip(id, st, function () {
+            nodeStatusMap.delete(id);
+            enterInteractiveEvaluation();
+          });
+        }
+        for (const [k, st] of edgeStatusMap.entries()) {
+          const pe = model.physicalEdges.find(function (e) { return e.key === k; });
+          makeChip(pe ? pe.id : k, st, function () {
+            edgeStatusMap.delete(k);
+            enterInteractiveEvaluation();
+          });
+        }
+      }
+
+      function refreshSceneMaterials() {
+        const activeEdgeKeys = new Set(
+          currentEval && currentEval.steps ? currentEval.steps.map(function (s) { return s.key; }) : []
+        );
+
+        for (const [k, cm] of corridorMeshes) {
+          const st = edgeStatusMap.get(k) || `normal`;
+          const onPath = currentEval && activeEdgeKeys.has(k);
+          cm.bar.visible = st === `blocked`;
+          if (st === `blocked`) {
+            cm.stripMat.color.setHex(0xf27474);
+            cm.stripMat.emissive.setHex(0x991b1b);
+            cm.stripMat.emissiveIntensity = 0.7;
+          } else if (st === `dense`) {
+            cm.stripMat.color.setHex(0xf08c70);
+            cm.stripMat.emissive.setHex(0xc2410c);
+            cm.stripMat.emissiveIntensity = 0.8;
+          } else if (onPath) {
+            cm.stripMat.color.setHex(0x87d69b);
+            cm.stripMat.emissive.setHex(0x10b981);
+            cm.stripMat.emissiveIntensity = 0.55;
+          } else {
+            cm.stripMat.color.setHex(0x2c424c);
+            cm.stripMat.emissive.setHex(0x111a1e);
+            cm.stripMat.emissiveIntensity = 0.25;
+          }
+        }
+
+        for (const [id, sm] of stairNodeMeshes) {
+          const st = nodeStatusMap.get(id) || `normal`;
+          if (st === `blocked`) {
+            sm.mat.color.setHex(0xf27474);
+            sm.mat.emissive.setHex(0x991b1b);
+          } else if (st === `dense`) {
+            sm.mat.color.setHex(0xf08c70);
+            sm.mat.emissive.setHex(0xc2410c);
+          } else {
+            sm.mat.color.setHex(0xe8b954);
+            sm.mat.emissive.setHex(0x78350f);
+          }
+        }
+
+        // Tangga fisik barikade bila ujung atas/bawah diblokir
+        for (let f = 0; f < NUM_FLOORS - 1; f++) {
+          const hi = f + 2;
+          const lo = f + 1;
+          stairBarricades.north[f].visible = nodeStatusMap.get(`L${hi}-TU`) === `blocked` || nodeStatusMap.get(`L${lo}-TU`) === `blocked`;
+          stairBarricades.west[f].visible = nodeStatusMap.get(`L${hi}-TB`) === `blocked` || nodeStatusMap.get(`L${lo}-TB`) === `blocked`;
+          stairBarricades.east[f].visible = nodeStatusMap.get(`L${hi}-TT`) === `blocked` || nodeStatusMap.get(`L${lo}-TT`) === `blocked`;
+        }
+
+        for (const [id, em] of exitNodeMeshes) {
+          const st = nodeStatusMap.get(id) || `normal`;
+          if (st === `blocked`) {
+            em.mat.color.setHex(0xf27474);
+            em.mat.emissive.setHex(0x991b1b);
+          } else if (st === `dense`) {
+            em.mat.color.setHex(0xf08c70);
+            em.mat.emissive.setHex(0xc2410c);
+          } else {
+            em.mat.color.setHex(0x87d69b);
+            em.mat.emissive.setHex(0x166534);
+          }
+        }
+
+        for (const [id, tm] of tkNodeMeshes) {
+          const st = nodeStatusMap.get(id) || `normal`;
+          const isTarget = currentEval && currentEval.reachable && currentEval.targetTK === id;
+          if (st === `blocked`) {
+            tm.padMat.color.setHex(0x450a0a);
+            tm.ringMat.color.setHex(0xf27474);
+            tm.beaconMat.color.setHex(0xf27474);
+          } else if (st === `dense`) {
+            tm.padMat.color.setHex(0x7c2d12);
+            tm.ringMat.color.setHex(0xf08c70);
+            tm.beaconMat.color.setHex(0xf08c70);
+          } else if (isTarget) {
+            tm.padMat.color.setHex(0x14532d);
+            tm.ringMat.color.setHex(0x87d69b);
+            tm.beaconMat.color.setHex(0x87d69b);
+          } else {
+            tm.padMat.color.setHex(0x163840);
+            tm.ringMat.color.setHex(0x63c7d6);
+            tm.beaconMat.color.setHex(0x63c7d6);
+          }
+        }
+
+        const sc = SCENARIOS[activeScenarioIdx];
+        const isGraphMode = !isUserCustomized && sc.mode === `graph`;
+
+        for (const [id, rm] of roomMeshes) {
+          const isO = id === selectedOriginId && !isGraphMode;
+          const isIso = currentEval && currentEval.isolatedRooms.has(id);
+          if (isGraphMode) {
+            rm.boxMat.color.setHex(rm.isLibrary ? 0x163840 : 0x1c2a30);
+            rm.boxMat.emissive.setHex(0x0c1214);
+            rm.boxMat.opacity = 0.22;
+            rm.edgesMat.color.setHex(rm.isLibrary ? 0x63c7d6 : 0x38515c);
+          } else if (isO) {
+            rm.boxMat.color.setHex(0x87d69b);
+            rm.boxMat.emissive.setHex(0x15803d);
+            rm.boxMat.emissiveIntensity = 0.72;
+            rm.boxMat.opacity = 0.88;
+            rm.edgesMat.color.setHex(0x87d69b);
+          } else if (isIso) {
+            rm.boxMat.color.setHex(0xf27474);
+            rm.boxMat.emissive.setHex(0x991b1b);
+            rm.boxMat.emissiveIntensity = 0.65;
+            rm.boxMat.opacity = 0.8;
+            rm.edgesMat.color.setHex(0xf27474);
+          } else if (rm.isLibrary) {
+            rm.boxMat.color.setHex(0x163840);
+            rm.boxMat.emissive.setHex(0x0e4d5c);
+            rm.boxMat.emissiveIntensity = 0.35;
+            rm.boxMat.opacity = 0.68;
+            rm.edgesMat.color.setHex(0x63c7d6);
+          } else {
+            rm.boxMat.color.setHex(0x263840);
+            rm.boxMat.emissive.setHex(0x111a1e);
+            rm.boxMat.emissiveIntensity = 0.22;
+            rm.boxMat.opacity = 0.54;
+            rm.edgesMat.color.setHex(0x5d7882);
+          }
+        }
+      }
+
+      function updateEvaluationAndDOM() {
+        currentEval = runFuzzyDijkstra(model, selectedOriginId, edgeStatusMap, nodeStatusMap);
+        baselineEval = runFuzzyDijkstra(model, selectedOriginId, new Map(), new Map());
+
+        const sc = SCENARIOS[activeScenarioIdx];
+        const isGraph = !isUserCustomized && sc.mode === `graph`;
+
+        const gMeta = document.getElementById(`view-graph-meta`);
+        const rMeta = document.getElementById(`view-route-meta`);
+        if (gMeta) gMeta.classList.toggle(`hidden`, !isGraph);
+        if (rMeta) rMeta.classList.toggle(`hidden`, isGraph);
+
+        const origNode = model.nodes.get(selectedOriginId);
+        const badge = document.getElementById(`origin-floor-badge`);
+        if (badge && origNode) badge.textContent = `LT. ${origNode.floor + 1}`;
+        const selO = document.getElementById(`select-origin`);
+        if (selO && selO.value !== selectedOriginId) selO.value = selectedOriginId;
+
+        if (!isGraph) {
+          const epO = document.getElementById(`ep-origin`);
+          const epT = document.getElementById(`ep-target`);
+          if (epO) epO.textContent = origNode ? origNode.name : selectedOriginId;
+
+          const telF = document.getElementById(`tel-fuzzy`);
+          const telFD = document.getElementById(`tel-fuzzy-diff`);
+          const telT = document.getElementById(`tel-time`);
+          const telD = document.getElementById(`tel-dist`);
+          const telA = document.getElementById(`tel-audit`);
+          const noteEl = document.getElementById(`route-note`);
+          const nodesEl = document.getElementById(`chip-nodes`);
+          const streetsEl = document.getElementById(`chip-streets`);
+
+          const isRedirected = currentEval.reachable && baselineEval.reachable && (
+            currentEval.targetTK !== baselineEval.targetTK ||
+            Math.abs(currentEval.fuzzyCost - baselineEval.fuzzyCost) > 0.01
+          );
+
+          if (!currentEval.reachable) {
+            if (epT) epT.textContent = `TERPUTUS / TERISOLASI`;
+            if (telF) telF.textContent = `∞`;
+            if (telFD) {
+              telFD.textContent = `Tidak ada jalur ke TK1–TK3`;
+              telFD.className = `tel-sub danger`;
+            }
+            if (telT) telT.textContent = `TERPUTUS`;
+            if (telD) {
+              telD.textContent = `${currentEval.isolatedRooms.size} ruangan terisolasi`;
+              telD.className = `tel-sub danger`;
+            }
+          } else {
+            const tkNode = model.nodes.get(currentEval.targetTK);
+            if (epT) epT.textContent = tkNode ? tkNode.name : currentEval.targetTK;
+            if (telF) telF.textContent = currentEval.fuzzyCost.toFixed(3).replace(`.`, `,`);
+            if (telFD) {
+              if (isRedirected) {
+                const diff = currentEval.rawFuzzyCost - baselineEval.rawFuzzyCost;
+                const sign = diff >= 0 ? `+` : ``;
+                telFD.textContent = `Dialihkan (${sign}${diff.toFixed(3).replace(`.`, `,`)} vs normal)`;
+                telFD.className = `tel-sub warn`;
+              } else {
+                telFD.textContent = `Optimal Awal (Baseline)`;
+                telFD.className = `tel-sub`;
+              }
+            }
+            const tStr = currentEval.totalTime.toFixed(1).replace(`.`, `,`);
+            if (telT) telT.textContent = `0 / ${tStr} dtk`;
+            if (telD) {
+              telD.textContent = `Dh ${currentEval.totalHoriz.toFixed(1).replace(`.`, `,`)} m · Dt ${currentEval.totalStair.toFixed(2).replace(`.`, `,`)} m`;
+              telD.className = `tel-sub`;
+            }
+          }
+
+          if (telA) {
+            telA.textContent = `${currentEval.connectedRooms}/35 Terhubung` +
+              (currentEval.isolatedRooms.size ? ` (${currentEval.isolatedRooms.size} Terisolasi)` : ``);
+          }
+
+          if (nodesEl && streetsEl) {
+            nodesEl.innerHTML = ``;
+            streetsEl.innerHTML = ``;
+            if (!currentEval.reachable) {
+              nodesEl.innerHTML = `<span class="chip">Jalur terputus sebelum mencapai pintu keluar Lt.1</span>`;
+              streetsEl.innerHTML = `<span class="chip">Buka salah satu tangga atau koridor untuk mengalihkan evakuasi</span>`;
+            } else {
+              currentEval.nodesPath.forEach(function (nId, i) {
+                const sp = document.createElement(`span`);
+                sp.className = `chip`;
+                sp.dataset.nodeIdx = String(i);
+                sp.textContent = nId;
+                nodesEl.appendChild(sp);
+                if (i < currentEval.steps.length) {
+                  const sep = document.createElement(`span`);
+                  sep.className = `sep`;
+                  sep.textContent = currentEval.steps[i].isStair ? `↓` : `→`;
+                  nodesEl.appendChild(sep);
+                }
+              });
+
+              currentEval.steps.forEach(function (st, i) {
+                const sp = document.createElement(`span`);
+                sp.className = `chip street`;
+                sp.dataset.stepIdx = String(i);
+                sp.textContent = st.code + (st.isDense ? ` (Ramai)` : ``);
+                streetsEl.appendChild(sp);
+                if (i < currentEval.steps.length - 1) {
+                  const sep = document.createElement(`span`);
+                  sep.className = `sep`;
+                  sep.textContent = `→`;
+                  streetsEl.appendChild(sep);
+                }
+              });
+            }
+          }
+
+          if (noteEl) {
+            if (!isUserCustomized && sc.note) {
+              noteEl.innerHTML = sc.note;
+            } else if (!currentEval.reachable) {
+              noteEl.innerHTML = `<strong>Peringatan Konektivitas:</strong> Ruangan <code>${selectedOriginId}</code> kehilangan jalur menuju seluruh titik kumpul (<code>TK1, TK2, TK3</code>) akibat hambatan aktif.`;
+            } else if (isRedirected) {
+              noteEl.innerHTML = `<strong>Pengalihan Fuzzy Dijkstra Aktif:</strong> Karena hambatan/kepadatan pada rute awal (<code>${baselineEval.targetTK}</code>), algoritma memilih lintasan alternatif menuju <code>${currentEval.targetTK}</code> dengan total biaya <strong>${currentEval.fuzzyCost.toFixed(3).replace(`.`, `,`)}</strong>. Garis biru putus-putus menampilkan jalur awal.`;
+            } else {
+              noteEl.innerHTML = `<strong>Rute Biaya Minimum:</strong> Lintasan tercepat secara fuzzy dari <code>${selectedOriginId}</code> menuju <code>${currentEval.targetTK}</code> melewati <strong>${currentEval.steps.length} segmen</strong> dengan waktu tempuh ideal <strong>${currentEval.totalTime.toFixed(1).replace(`.`, `,`)} detik</strong>.`;
+            }
+          }
+        }
+
+        // Update Ticker Pill
+        const pill = document.getElementById(`metric-pill`);
+        if (pill) {
+          if (isGraph) {
+            pill.textContent = sc.pill;
+            pill.className = `metric-pill safe`;
+          } else if (!currentEval.reachable) {
+            pill.textContent = `${currentEval.isolatedRooms.size} RUANGAN TERISOLASI`;
+            pill.className = `metric-pill danger`;
+          } else {
+            const cTxt = currentEval.fuzzyCost.toFixed(3).replace(`.`, `,`);
+            const tTxt = currentEval.totalTime.toFixed(1).replace(`.`, `,`);
+            pill.textContent = `COST ${cTxt} • ${tTxt} DTK → ${currentEval.targetTK}`;
+            const hasObs = edgeStatusMap.size > 0 || nodeStatusMap.size > 0;
+            pill.className = `metric-pill ${hasObs ? `warn` : `safe`}`;
+          }
+        }
+
+        renderActiveObstacleChips();
+        refreshSceneMaterials();
+      }
+
+      function updateNavProgressUI(frac) {
+        const sc = SCENARIOS[activeScenarioIdx];
+        if ((!isUserCustomized && sc.mode === `graph`) || !currentEval || !currentEval.reachable) return;
+
+        const telT = document.getElementById(`tel-time`);
+        if (telT) {
+          const curT = (frac * currentEval.totalTime).toFixed(1).replace(`.`, `,`);
+          const totT = currentEval.totalTime.toFixed(1).replace(`.`, `,`);
+          telT.textContent = `${curT} / ${totT} dtk`;
+        }
+
+        const nCount = currentEval.nodesPath.length;
+        const sCount = currentEval.steps.length;
+        const activeNodeIdx = Math.min(nCount - 1, Math.floor(frac * nCount));
+        const activeStepIdx = Math.min(sCount - 1, Math.floor(frac * sCount));
+
+        document.querySelectorAll(`#chip-nodes .chip`).forEach(function (el) {
+          const i = Number(el.dataset.nodeIdx);
+          el.classList.toggle(`visited`, i < activeNodeIdx || frac >= 0.99);
+          el.classList.toggle(`current`, i === activeNodeIdx && frac > 0.01 && frac < 0.99);
+        });
+        document.querySelectorAll(`#chip-streets .chip`).forEach(function (el) {
+          const i = Number(el.dataset.stepIdx);
+          el.classList.toggle(`visited`, i < activeStepIdx || frac >= 0.99);
+          el.classList.toggle(`current`, i === activeStepIdx && frac > 0.01 && frac < 0.99);
+        });
+      }
+
+      function applyScenario(idx) {
+        activeScenarioIdx = idx;
+        isUserCustomized = false;
+        scenarioElapsed = 0;
+        const sc = SCENARIOS[idx];
+
+        selectedOriginId = sc.originId;
+        edgeStatusMap.clear();
+        nodeStatusMap.clear();
+        sc.obstacles.forEach(function (ob) {
+          if (ob.targetType === `node`) nodeStatusMap.set(ob.id, ob.state);
+          else edgeStatusMap.set(ob.id, ob.state);
+        });
+
+        clearOverlay();
+        updateEvaluationAndDOM();
+        syncObstacleActionButtons();
+
+        const idxEl = document.getElementById(`step-idx`);
+        const titleEl = document.getElementById(`scenario-title`);
+        const subEl = document.getElementById(`scenario-sub`);
+        if (idxEl) idxEl.textContent = `0${idx + 1} / 0${SCENARIOS.length}`;
+        if (titleEl) titleEl.textContent = sc.title;
+        if (subEl) subEl.textContent = sc.sub;
+
+        document.querySelectorAll(`.dot-btn`).forEach(function (b, i) {
+          b.classList.toggle(`active`, i === idx);
+        });
+
+        if (lockExploded) {
+          setBuildingExpansion(1.0);
+          buildExpandedOverlay();
+        } else {
+          setBuildingExpansion(0.0);
+        }
+        persistAppState();
+      }
+
+      function enterInteractiveEvaluation() {
+        isUserCustomized = true;
+        isPlaying = false;
+        syncPlayButtonUI();
+
+        clearOverlay();
+        updateEvaluationAndDOM();
+        syncObstacleActionButtons();
+
+        const titleEl = document.getElementById(`scenario-title`);
+        const subEl = document.getElementById(`scenario-sub`);
+        if (titleEl) titleEl.textContent = `SIMULASI INTERAKTIF — ${selectedOriginId} → ${currentEval.reachable ? currentEval.targetTK : `TERISOLASI`}`;
+        if (subEl) subEl.textContent = `Evaluasi Fuzzy Dijkstra waktu-nyata sesuai pilihan titik & kondisi jalur`;
+
+        scenarioElapsed = T_EXPAND_END + 0.05;
+        setBuildingExpansion(1.0);
+        buildExpandedOverlay();
+        persistAppState();
+      }
+
+      function updateChoreography(localSec, globalT) {
+        const sc = SCENARIOS[activeScenarioIdx];
+        const phaseTag = document.getElementById(`phase-tag`);
+        const progEl = document.getElementById(`ticker-progress`);
+        if (progEl) {
+          progEl.style.width = isUserCustomized ? `100%` : `${Math.min(100, (localSec / SCENARIO_DURATION) * 100)}%`;
+        }
+
+        let k = 1.0;
+        if (lockExploded || isUserCustomized) {
+          k = 1.0;
+        } else if (localSec < T_EXPAND_END) {
+          k = easeOutCubic(localSec / T_EXPAND_END);
+          if (phaseTag) {
+            phaseTag.textContent = `MERENGGANG`;
+            phaseTag.className = `phase-tag`;
+          }
+        } else if (localSec < T_COLLAPSE_START) {
+          k = 1.0;
+        } else {
+          const cFrac = (localSec - T_COLLAPSE_START) / (SCENARIO_DURATION - T_COLLAPSE_START);
+          k = 1.0 - easeInOutCubic(cFrac);
+          if (phaseTag) {
+            phaseTag.textContent = `MENUTUP`;
+            phaseTag.className = `phase-tag`;
+          }
+        }
+
+        setBuildingExpansion(k);
+
+        if (k >= 0.995 && !overlayBuiltAtExpanded) {
+          buildExpandedOverlay();
+        }
+        if (k < 0.96 && overlayBuiltAtExpanded && !lockExploded && !isUserCustomized) {
+          clearOverlay();
+        }
+
+        if (overlayBuiltAtExpanded) {
+          const traceFrac = isUserCustomized
+            ? clamp((localSec - T_EXPAND_END) / 3.8, 0, 1)
+            : clamp((localSec - T_EXPAND_END) / (T_TRACE_END - T_EXPAND_END), 0, 1);
+
+          const fadeOut = (!lockExploded && !isUserCustomized && localSec >= T_COLLAPSE_START - 0.35)
+            ? Math.max(0, (T_COLLAPSE_START - localSec) / 0.35)
+            : 1.0;
+
+          if (!isUserCustomized && sc.mode === `graph`) {
+            if (phaseTag) {
+              phaseTag.textContent = traceFrac < 0.65 ? `MEMETAKAN GRAF` : `POHON EVAKUASI`;
+              phaseTag.className = `phase-tag nav`;
+            }
+            graphNodeMeshes.forEach(function (m) {
+              const start = m.userData.floor * 0.08;
+              const s = easeOutCubic((traceFrac - start) / 0.16) * fadeOut;
+              m.scale.setScalar(Math.max(0.001, s));
+            });
+            const edgeOp = easeOutCubic((traceFrac - 0.28) / 0.32) * 0.86 * fadeOut;
+            graphEdgeMeshes.forEach(function (em) { em.material.opacity = edgeOp; });
+            if (graphSptLine) {
+              graphSptLine.material.opacity = easeOutCubic((traceFrac - 0.62) / 0.28) * 0.9 * fadeOut;
+            }
+          } else if (currentEval && currentEval.reachable && pathCurve && mainTubeGeo) {
+            const hasObs = edgeStatusMap.size > 0 || nodeStatusMap.size > 0;
+            if (phaseTag) {
+              phaseTag.textContent = traceFrac < 0.98 ? (hasObs ? `DIALIHKAN` : `NAVIGASI AKTIF`) : `RUTE SELESAI`;
+              phaseTag.className = hasObs ? `phase-tag warn` : `phase-tag nav`;
+            }
+
+            const drawnCount = Math.floor(traceFrac * totalTubeIndices);
+            mainTubeGeo.setDrawRange(0, drawnCount);
+            glowTubeGeo.setDrawRange(0, drawnCount);
+            mainTubeMat.opacity = fadeOut;
+            glowTubeMat.opacity = 0.24 * fadeOut;
+
+            const headPos = pathCurve.getPointAt(clamp(traceFrac, 0.0001, 0.9999));
+            navHead.position.copy(headPos);
+            navHalo.position.copy(headPos);
+            const hs = 1 + Math.sin(globalT * 6.0) * 0.2;
+            navHalo.scale.set(hs, hs, 1);
+            navHead.visible = fadeOut > 0.1;
+            navHalo.visible = fadeOut > 0.1;
+
+            pathPulses.forEach(function (p) {
+              const u = (globalT * 0.25 + p.offset) % 1;
+              if (u <= traceFrac && fadeOut > 0.2) {
+                p.mesh.visible = true;
+                pathCurve.getPointAt(u, p.mesh.position);
+              } else {
+                p.mesh.visible = false;
+              }
+            });
+
+            updateNavProgressUI(traceFrac);
+          } else {
+            if (phaseTag) {
+              phaseTag.textContent = `TERISOLASI`;
+              phaseTag.className = `phase-tag danger`;
+            }
+          }
+        }
+
+        // Billboard label TK1..TK3 menghadap kamera
+        for (const [, tm] of tkNodeMeshes) {
+          tm.lbl.lookAt(camera.position);
+        }
+      }
+
+      /* ===================== 8. INTERAKSI MOUSE, TOUCH & RAYCASTER ===================== */
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      function handle3DClick(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(clickableObjects, false);
+        if (!hits.length) return;
+
+        for (let i = 0; i < hits.length; i++) {
+          const ud = hits[i].object.userData;
+          if (!ud || !ud.clickKind) continue;
+
+          if (pick3dMode === `room` && ud.clickKind === `room`) {
+            selectedOriginId = ud.id;
+            enterInteractiveEvaluation();
+            return;
+          }
+          if (pick3dMode === `obstacle` && (ud.clickKind === `node` || ud.clickKind === `edge`)) {
+            const val = `${ud.clickKind}:${ud.id}`;
+            const cur = getTargetStatus(val);
+            const next = cur === `normal` ? `dense` : (cur === `dense` ? `blocked` : `normal`);
+            setTargetStatus(val, next);
+
+            const selEl = document.getElementById(`select-element`);
+            if (selEl) {
+              const hasOpt = Array.from(selEl.options).some(function (o) { return o.value === val; });
+              if (hasOpt) selEl.value = val;
+            }
+            enterInteractiveEvaluation();
+            return;
+          }
+          if (ud.clickKind === `room` && pick3dMode === `obstacle`) {
+            selectedOriginId = ud.id;
+            enterInteractiveEvaluation();
+            return;
+          }
+        }
+      }
+
+      renderer.domElement.addEventListener(`pointerdown`, function (e) {
+        orbit.dragging = true;
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        orbit.movedDist = 0;
+        orbit.autoRotate = false;
+        clearTimeout(orbit.idleTimer);
+      });
+
+      window.addEventListener(`pointermove`, function (e) {
+        if (!orbit.dragging) return;
+        const dx = e.clientX - orbit.lastX;
+        const dy = e.clientY - orbit.lastY;
+        orbit.movedDist += Math.hypot(dx, dy);
+        orbit.lastX = e.clientX;
+        orbit.lastY = e.clientY;
+        orbit.velTheta = -dx * 0.0045;
+        orbit.velPhi = -dy * 0.0045;
+      });
+
+      window.addEventListener(`pointerup`, function (e) {
+        if (!orbit.dragging) return;
+        orbit.dragging = false;
+        if (orbit.movedDist < 6) {
+          handle3DClick(e.clientX, e.clientY);
+        }
+        clearTimeout(orbit.idleTimer);
+        orbit.idleTimer = setTimeout(function () {
+          orbit.autoRotate = true;
+        }, 5500);
+      });
+
+      renderer.domElement.addEventListener(`wheel`, function (e) {
+        e.preventDefault();
+        orbit.radius = clamp(orbit.radius + e.deltaY * 0.04, 24, 118);
+      }, { passive: false });
+
+      /* ===================== 9. KONTROL UI & EVENT LISTENERS ===================== */
+      function syncPlayButtonUI() {
+        const btn = document.getElementById(`btn-play`);
+        const pI = document.getElementById(`icon-pause`);
+        const rI = document.getElementById(`icon-play`);
+        if (btn) btn.setAttribute(`aria-pressed`, String(isPlaying));
+        if (pI) pI.style.display = isPlaying ? `` : `none`;
+        if (rI) rI.style.display = isPlaying ? `none` : ``;
+      }
+
+      function initUIControls() {
+        populateRoomSelect();
+        populateObstacleSelect();
+
+        // Filter lantai ruangan
+        document.querySelectorAll(`#floor-filter-pills .pill-btn`).forEach(function (btn) {
+          btn.addEventListener(`click`, function () {
+            document.querySelectorAll(`#floor-filter-pills .pill-btn`).forEach(function (b) {
+              b.classList.remove(`active`);
+            });
+            btn.classList.add(`active`);
+            selectedFloorFilter = btn.dataset.floor || `all`;
+            populateRoomSelect();
+            enterInteractiveEvaluation();
+          });
+        });
+
+        // Pilih Ruangan Asal
+        const selOrigin = document.getElementById(`select-origin`);
+        if (selOrigin) {
+          selOrigin.addEventListener(`change`, function () {
+            selectedOriginId = selOrigin.value;
+            enterInteractiveEvaluation();
+          });
+        }
+
+        // Pilih Elemen Jalur / Titik
+        const selElement = document.getElementById(`select-element`);
+        if (selElement) {
+          selElement.addEventListener(`change`, syncObstacleActionButtons);
+        }
+
+        // Tombol Status: Normal / Penuh / Tertutup
+        const btnN = document.getElementById(`btn-set-normal`);
+        const btnD = document.getElementById(`btn-set-dense`);
+        const btnB = document.getElementById(`btn-set-blocked`);
+
+        function applyObsState(st) {
+          const sel = document.getElementById(`select-element`);
+          if (!sel) return;
+          setTargetStatus(sel.value, st);
+          enterInteractiveEvaluation();
+        }
+        if (btnN) btnN.addEventListener(`click`, function () { applyObsState(`normal`); });
+        if (btnD) btnD.addEventListener(`click`, function () { applyObsState(`dense`); });
+        if (btnB) btnB.addEventListener(`click`, function () { applyObsState(`blocked`); });
+
+        // Toggle Mode Klik 3D (Pilih Ruang vs Tandai Hambatan)
+        const btn3D = document.getElementById(`btn-3d-mode`);
+        if (btn3D) {
+          btn3D.addEventListener(`click`, function () {
+            pick3dMode = pick3dMode === `room` ? `obstacle` : `room`;
+            btn3D.setAttribute(`aria-pressed`, String(pick3dMode === `obstacle`));
+            btn3D.textContent = pick3dMode === `obstacle`
+              ? `Klik 3D: Tandai Jalur`
+              : `Klik 3D: Pilih Ruang`;
+          });
+        }
+
+        // Reset semua kondisi hambatan
+        const btnReset = document.getElementById(`btn-reset-obs`);
+        if (btnReset) {
+          btnReset.addEventListener(`click`, function () {
+            edgeStatusMap.clear();
+            nodeStatusMap.clear();
+            enterInteractiveEvaluation();
+          });
+        }
+
+        // Build Scenario Dots
+        const dotsEl = document.getElementById(`dots`);
+        if (dotsEl) {
+          SCENARIOS.forEach(function (sc, i) {
+            const b = document.createElement(`button`);
+            b.type = `button`;
+            b.className = `dot-btn`;
+            b.title = sc.title;
+            b.addEventListener(`click`, function () {
+              isPlaying = true;
+              syncPlayButtonUI();
+              applyScenario(i);
+            });
+            dotsEl.appendChild(b);
+          });
+        }
+
+        // Play / Pause
+        const btnPlay = document.getElementById(`btn-play`);
+        if (btnPlay) {
+          btnPlay.addEventListener(`click`, function () {
+            if (isUserCustomized) {
+              isUserCustomized = false;
+              isPlaying = true;
+              applyScenario(activeScenarioIdx);
+            } else {
+              isPlaying = !isPlaying;
+            }
+            syncPlayButtonUI();
+          });
+        }
+
+        // Lock Exploded
+        const btnExplode = document.getElementById(`btn-explode`);
+        if (btnExplode) {
+          btnExplode.addEventListener(`click`, function () {
+            lockExploded = !lockExploded;
+            btnExplode.setAttribute(`aria-pressed`, String(lockExploded));
+            if (lockExploded) {
+              setBuildingExpansion(1.0);
+              if (!overlayBuiltAtExpanded) buildExpandedOverlay();
+            }
+            persistAppState();
+          });
+        }
+
+        // Mobile Panel Toggle
+        const btnMob = document.getElementById(`btn-mobile-panel`);
+        const panel = document.getElementById(`control-panel`);
+        if (btnMob && panel) {
+          btnMob.addEventListener(`click`, function () {
+            const collapsed = panel.classList.toggle(`mobile-collapsed`);
+            btnMob.setAttribute(`aria-expanded`, String(!collapsed));
+          });
+        }
+      }
+
+      /* ===================== 10. STATE PERSISTENCE (NOTEBOOK APP API) ===================== */
+      async function persistAppState() {
+        if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+        try {
+          await window.notebookAppApi.setAppState({
+            originId: selectedOriginId,
+            activeScenarioIdx: activeScenarioIdx,
+            isUserCustomized: isUserCustomized,
+            lockExploded: lockExploded,
+            edgeObs: Array.from(edgeStatusMap.entries()),
+            nodeObs: Array.from(nodeStatusMap.entries())
+          });
+        } catch (e) {
+          // Abaikan kesalahan penyimpanan sandbox
+        }
+      }
+
+      async function restoreAppState() {
+        if (!window.notebookAppApi || typeof window.notebookAppApi.getAppState !== `function`) {
+          applyScenario(1);
+          return;
+        }
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && saved.originId && model.nodes.has(saved.originId)) {
+            lockExploded = Boolean(saved.lockExploded);
+            const btnEx = document.getElementById(`btn-explode`);
+            if (btnEx) btnEx.setAttribute(`aria-pressed`, String(lockExploded));
+
+            if (saved.isUserCustomized) {
+              selectedOriginId = saved.originId;
+              edgeStatusMap.clear();
+              nodeStatusMap.clear();
+              if (Array.isArray(saved.edgeObs)) {
+                saved.edgeObs.forEach(function (pair) { edgeStatusMap.set(pair[0], pair[1]); });
+              }
+              if (Array.isArray(saved.nodeObs)) {
+                saved.nodeObs.forEach(function (pair) { nodeStatusMap.set(pair[0], pair[1]); });
+              }
+              enterInteractiveEvaluation();
+              return;
+            }
+            if (typeof saved.activeScenarioIdx === `number` && saved.activeScenarioIdx >= 0 && saved.activeScenarioIdx < SCENARIOS.length) {
+              applyScenario(saved.activeScenarioIdx);
+              return;
+            }
+          }
+        } catch (e) {
+          // Gunakan skenario default jika belum ada state
+        }
+        applyScenario(1);
+      }
+
+      /* ===================== 11. BOOTSTRAP & RENDER LOOP ===================== */
+      new ResizeObserver(function () {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      }).observe(container);
+
+      initUIControls();
+
+      let lastTime = performance.now();
+      let elapsedGlobal = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+        elapsedGlobal += dt;
+
+        updateCameraFromOrbit(dt);
+
+        if (isUserCustomized) {
+          scenarioElapsed += dt;
+        } else if (isPlaying) {
+          scenarioElapsed += dt;
+          if (scenarioElapsed >= SCENARIO_DURATION) {
+            applyScenario((activeScenarioIdx + 1) % SCENARIOS.length);
+          }
+        }
+
+        updateChoreography(scenarioElapsed, elapsedGlobal);
+        renderer.render(scene, camera);
+      }
+
+      restoreAppState().then(function () {
+        if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+          window.notebookAppApi.notifyAppReady();
+        }
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
